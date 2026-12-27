@@ -57,7 +57,7 @@ public class CopyPasteOption {
             return false;
         List<Entity> eligible = new ArrayList<>();
         for (Entity en : entities) {
-            if (en instanceof Display && (player == null || canEditHere(player, en.getLocation()))) {
+            if (en instanceof Display && (player == null || canCopyHere(player, en.getLocation()))) {
                 eligible.add(en);
             }
         }
@@ -164,6 +164,30 @@ public class CopyPasteOption {
 
     public List<Entity> getLastPasted() {
         return hasAvailableUndo() ? lastPasted.get(lastPasted.size() - 1) : Collections.emptyList();
+    }
+
+    private boolean canCopyHere(@NotNull Player player, @NotNull Location location) {
+        if (canEditHere(player, location)) return true;
+        return isAllowCopyFlagActive(location);
+    }
+
+    private boolean isAllowCopyFlagActive(@NotNull Location location) {
+        try {
+            if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return false;
+            Claim claim = GriefPrevention.instance.dataStore.getClaimAt(location, false, null);
+            Class<?> gpFlagsClass = Class.forName("me.ryanhamshire.GPFlags.GPFlags");
+            Object gpFlags = gpFlagsClass.getMethod("getInstance").invoke(null);
+            if (gpFlags == null) return false;
+            Object flagManager = gpFlagsClass.getMethod("getFlagManager").invoke(gpFlags);
+            Object flag = flagManager.getClass()
+                    .getMethod("getEffectiveFlag", Location.class, String.class, Claim.class)
+                    .invoke(flagManager, location, "AllowCopyDisplayEntities", claim);
+            if (flag == null) return false;
+            Boolean set = (Boolean) flag.getClass().getMethod("getSet").invoke(flag);
+            return Boolean.TRUE.equals(set);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private boolean canEditHere(@NotNull Player player, @NotNull Location location) {
