@@ -759,55 +759,89 @@ public class editorListener implements Listener {
         }
     }
 
+    private static final float MAX_ORIGIN_OFFSET = 10.0f;
+
     private float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
     }
 
+    private boolean clampTranslation(Vector3f t) {
+        float clampedX = clamp(t.x, -MAX_ORIGIN_OFFSET, MAX_ORIGIN_OFFSET);
+        float clampedY = clamp(t.y, -MAX_ORIGIN_OFFSET, MAX_ORIGIN_OFFSET);
+        float clampedZ = clamp(t.z, -MAX_ORIGIN_OFFSET, MAX_ORIGIN_OFFSET);
+        boolean clamped = (clampedX != t.x || clampedY != t.y || clampedZ != t.z);
+        t.set(clampedX, clampedY, clampedZ);
+        return clamped;
+    }
+
     private void translationHandleClick(Player player, int slot, boolean isLeftClick, Set<Display> selections, boolean sneak, Editor mode) {
         float move = (float) ((isLeftClick ? -1 : 1) * (sneak ? C.MOVE_FINE : C.MOVE_COARSE));
+        boolean hitLimit = false;
         for (Display sel : selections) {
             switch (slot) {
-                case 0 -> edit(sel, player, () -> {
-                    Transformation transf = sel.getTransformation();
-                    Vector3f t = transf.getTranslation();
-                    t.add(move, 0, 0);
-                    sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
-                }, mode);
-                case 1 -> edit(sel, player, () -> {
-                    Transformation transf = sel.getTransformation();
-                    Vector3f t = transf.getTranslation();
-                    t.add(0, move, 0);
-                    sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
-                }, mode);
-                case 2 -> edit(sel, player, () -> {
-                    Transformation transf = sel.getTransformation();
-                    Vector3f t = transf.getTranslation();
-                    t.add(0, 0, move);
-                    sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
-                }, mode);
+                case 0 -> {
+                    final boolean[] limited = {false};
+                    edit(sel, player, () -> {
+                        Transformation transf = sel.getTransformation();
+                        Vector3f t = new Vector3f(transf.getTranslation());
+                        t.add(move, 0, 0);
+                        limited[0] = clampTranslation(t);
+                        sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
+                    }, mode);
+                    if (limited[0]) hitLimit = true;
+                }
+                case 1 -> {
+                    final boolean[] limited = {false};
+                    edit(sel, player, () -> {
+                        Transformation transf = sel.getTransformation();
+                        Vector3f t = new Vector3f(transf.getTranslation());
+                        t.add(0, move, 0);
+                        limited[0] = clampTranslation(t);
+                        sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
+                    }, mode);
+                    if (limited[0]) hitLimit = true;
+                }
+                case 2 -> {
+                    final boolean[] limited = {false};
+                    edit(sel, player, () -> {
+                        Transformation transf = sel.getTransformation();
+                        Vector3f t = new Vector3f(transf.getTranslation());
+                        t.add(0, 0, move);
+                        limited[0] = clampTranslation(t);
+                        sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
+                    }, mode);
+                    if (limited[0]) hitLimit = true;
+                }
                 case 4 -> {
                     if (!canEditHere(player, player.getLocation())) {
                         player.sendMessage("§cYou cannot teleport the origin into an untrusted claim.");
                         SoundUtil.playSoundNo(player);
                         continue;
                     }
+                    Location pLoc = player.getLocation();
+                    Location sLoc = sel.getLocation();
+                    Vector3f previewDiff = new Vector3f(
+                            (float) (pLoc.getX() - sLoc.getX()),
+                            (float) (pLoc.getY() - sLoc.getY()),
+                            (float) (pLoc.getZ() - sLoc.getZ())
+                    );
+                    Vector3f previewT = new Vector3f(sel.getTransformation().getTranslation()).sub(previewDiff);
+                    if (Math.abs(previewT.x) > MAX_ORIGIN_OFFSET
+                            || Math.abs(previewT.y) > MAX_ORIGIN_OFFSET
+                            || Math.abs(previewT.z) > MAX_ORIGIN_OFFSET) {
+                        player.sendMessage("§cCannot move origin more than " + (int) MAX_ORIGIN_OFFSET + " blocks away from the display entity.");
+                        SoundUtil.playSoundNo(player);
+                        continue;
+                    }
                     edit(sel, player, () -> {
-                        Location pLoc = player.getLocation();
-                        Location sLoc = sel.getLocation();
-
                         Location target = pLoc.clone();
                         target.setYaw(sLoc.getYaw());
                         target.setPitch(sLoc.getPitch());
 
-                        Vector3f diff = new Vector3f(
-                                (float) (target.getX() - sLoc.getX()),
-                                (float) (target.getY() - sLoc.getY()),
-                                (float) (target.getZ() - sLoc.getZ())
-                        );
-
                         Transformation transf = sel.getTransformation();
-                        Vector3f t = transf.getTranslation();
-                        t.sub(diff);
+                        Vector3f t = new Vector3f(transf.getTranslation());
+                        t.sub(previewDiff);
+                        clampTranslation(t);
                         sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
                         sel.teleport(target);
                     }, mode);
@@ -817,6 +851,10 @@ public class editorListener implements Listener {
                     sel.setTransformation(new Transformation(new Vector3f(0, 0, 0), transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
                 }, mode);
             }
+        }
+        if (hitLimit) {
+            player.sendMessage("§cOrigin offset is limited to " + (int) MAX_ORIGIN_OFFSET + " blocks per axis.");
+            SoundUtil.playSoundNo(player);
         }
     }
 
