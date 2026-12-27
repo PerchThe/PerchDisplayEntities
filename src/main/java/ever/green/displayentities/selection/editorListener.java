@@ -115,7 +115,7 @@ public class editorListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void event(InventoryClickEvent event) {
         if (event.getWhoClicked() instanceof Player && SelectionManager.isOneditor((Player) event.getWhoClicked()))
             event.setCancelled(true);
@@ -139,7 +139,7 @@ public class editorListener implements Listener {
             event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void event(PlayerInteractEvent event) {
         if (event.getAction() == Action.PHYSICAL)
             return;
@@ -147,6 +147,8 @@ public class editorListener implements Listener {
         if (mode == null)
             return;
         event.setCancelled(true);
+        event.setUseInteractedBlock(Event.Result.DENY);
+        event.setUseItemInHand(Event.Result.DENY);
         if (event.getHand() != EquipmentSlot.HAND)
             return;
 
