@@ -39,7 +39,9 @@ public final class DisplayEntities extends APlugin {
         ConfigurationUpdater.update();
         C.reload();
         Bukkit.getPluginManager().registerEvents(new GuiHandler(), this);
-        Bukkit.getPluginManager().registerEvents(new editorListener(), this);
+        editorListener editorEvents = new editorListener();
+        Bukkit.getPluginManager().registerEvents(editorEvents, this);
+        editorEvents.registerEntityBreakProtection(this);
 
         registerCommand(new DisplayEntitiesCommand(), Collections.singletonList("de"));
         new DisplayEntitiesInfoCommand().register();

@@ -18,13 +18,22 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.Event;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.event.vehicle.VehicleDamageEvent;
+import org.bukkit.event.vehicle.VehicleDestroyEvent;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -121,6 +130,103 @@ public class editorListener implements Listener {
             event.setCancelled(true);
     }
 
+    private Player resolveEditorPlayer(Object source) {
+        if (source instanceof Player p && SelectionManager.isOneditor(p)) {
+            return p;
+        }
+        if (source instanceof Projectile proj && proj.getShooter() instanceof Player p && SelectionManager.isOneditor(p)) {
+            return p;
+        }
+        return null;
+    }
+
+    public void registerEntityBreakProtection(Plugin plugin) {
+        String[] candidateClasses = {
+                "io.papermc.paper.event.entity.EntityBreakEvent",
+                "org.bukkit.event.entity.EntityBreakEvent"
+        };
+        for (String className : candidateClasses) {
+            try {
+                Class<? extends Event> entityBreakClass = Class.forName(className).asSubclass(Event.class);
+                Bukkit.getPluginManager().registerEvent(
+                        entityBreakClass,
+                        this,
+                        EventPriority.LOWEST,
+                        (listener, event) -> {
+                            if (!(event instanceof Cancellable cancellable)) return;
+                            try {
+                                Object remover = null;
+                                try {
+                                    remover = event.getClass().getMethod("getRemover").invoke(event);
+                                } catch (NoSuchMethodException ignored) {
+                                    try {
+                                        remover = event.getClass().getMethod("getPlayer").invoke(event);
+                                    } catch (NoSuchMethodException ignored2) {
+                                    }
+                                }
+                                if (resolveEditorPlayer(remover) != null) {
+                                    cancellable.setCancelled(true);
+                                }
+                            } catch (ReflectiveOperationException ignored) {
+                            }
+                        },
+                        plugin,
+                        false
+                );
+            } catch (ClassNotFoundException ignored) {
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPrePlayerAttackEntity(PrePlayerAttackEntityEvent event) {
+        if (SelectionManager.isOneditor(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onEditorDamageEntity(EntityDamageByEntityEvent event) {
+        if (resolveEditorPlayer(event.getDamager()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onHangingBreakByEntity(HangingBreakByEntityEvent event) {
+        if (resolveEditorPlayer(event.getRemover()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVehicleDamage(VehicleDamageEvent event) {
+        if (resolveEditorPlayer(event.getAttacker()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVehicleDestroy(VehicleDestroyEvent event) {
+        if (resolveEditorPlayer(event.getAttacker()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onEntityPlace(EntityPlaceEvent event) {
+        if (event.getPlayer() != null && SelectionManager.isOneditor(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (SelectionManager.isOneditor(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void event(EntityDamageByEntityEvent event) {
         if (C.EXIT_ON_HIT && event.getEntity() instanceof Player p && SelectionManager.isOneditor(p))
@@ -161,7 +267,7 @@ public class editorListener implements Listener {
         handleClick(event, mode);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
         Player player = event.getPlayer();
         if (SelectionManager.isOneditor(player)) {
@@ -169,7 +275,15 @@ public class editorListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPlayerInteractAtEntity(PlayerInteractAtEntityEvent event) {
+        Player player = event.getPlayer();
+        if (SelectionManager.isOneditor(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onArmorStandManipulate(PlayerArmorStandManipulateEvent event) {
         Player player = event.getPlayer();
         if (SelectionManager.isOneditor(player)) {
