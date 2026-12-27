@@ -162,7 +162,9 @@ public enum Editor {
                     inv.setItem(4, null); // Billboard mode only applies generally, hiding on right rotation reduces clutter
                 }
 
-                inv.setItem(5, null);
+                CopyPasteOption copyOpt = SelectionManager.getCopyPasteOption(player);
+                inv.setItem(5, setDesc(craftItem(Material.AMETHYST_SHARD), player, "editor.rotation.mirror",
+                        "%clipboard_flip%", copyOpt.getFlipLabel()));
                 inv.setItem(6, setDesc(craftItem(Material.ANVIL), player, "editor.rotation.reset"));
             }
             case TRANSLATION -> {

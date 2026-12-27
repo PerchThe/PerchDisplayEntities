@@ -98,6 +98,19 @@ DisplayEntities:
     none-selected: '&8» &cNo Display is currently selected.'
     success: '&8» &#48ab76Display renamed.'
     cleared: '&8» &#48ab76Display name cleared.'
+  highlight:
+    description:
+      - '&#48ab76&lHighlight Nearby Display Entities'
+      - ''
+      - '&8• &#7db597[radius] &8» &fGlow editable DEs for 5s (default 15, max 25)'
+    params: '[radius]'
+  flip:
+    description:
+      - '&#48ab76&lMirror / Flip Display Entities'
+      - ''
+      - '&8• &#7db597<x|z> [selected|copied] &8» &fMirror across X or Z axis'
+    params: '<x|z> [selected|copied]'
+    none-selected: '&8» &cNo Display is currently selected.'
 editor:
   reminder: '&#7db597You are currently in Display Editor Mode.'
   all:
@@ -185,6 +198,11 @@ editor:
     mode:
       - '&#48ab76Change Billboard Tracking &f(%value%)'
       - '&8• &fLeft/Right &8» &#7db597Change billboard mode'
+    mirror:
+      - '&#48ab76Mirror / Flip &f(Clipboard: %clipboard_flip%)'
+      - '&8• &fLeft Click &8» &#7db597Mirror selected across X'
+      - '&8• &fRight Click &8» &#7db597Mirror selected across Z'
+      - '&8• &fShift+L/R &8» &#7db597Mirror copied clipboard (X/Z)'
     reset:
       - '&#48ab76Reset Rotation'
       - '&8• &fAny Click &8» &#7db597Reset X, Y, Z rotation to 0°'

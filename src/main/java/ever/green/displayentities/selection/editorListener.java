@@ -832,6 +832,34 @@ public class editorListener implements Listener {
             return;
         }
 
+        if (slot == 5) { // Mirror / Flip tool
+            boolean mirrorX = isLeftClick;
+            if (sneak) {
+                CopyPasteOption opt = SelectionManager.getCopyPasteOption(player);
+                if (!opt.hasCopiedEntities()) {
+                    player.sendMessage("§cYou have no copied display entities to mirror.");
+                    SoundUtil.playSoundNo(player);
+                    return;
+                }
+                if (mirrorX) opt.toggleFlipX();
+                else opt.toggleFlipZ();
+                SoundUtil.playSoundUIClick(player);
+                mode.setup(player);
+                sendActionBarFeedback(player, " §8| §aClipboard Mirror: " + opt.getFlipLabel());
+            } else {
+                int count = ever.green.displayentities.command.DisplayEntities.Flip.mirrorDisplays(player, selections, mirrorX);
+                if (count == 0) {
+                    player.sendMessage("§cYou are not trusted in this claim.");
+                    SoundUtil.playSoundNo(player);
+                    return;
+                }
+                SoundUtil.playSoundUIClick(player);
+                mode.setup(player);
+                sendActionBarFeedback(player, " §8| §aMirrored " + count + " (" + (mirrorX ? "X" : "Z") + ")");
+            }
+            return;
+        }
+
         float rotationDegrees = (float) ((isLeftClick ? -1 : 1) * (Math.PI / 180 * (sneak ? C.ROTATE_FINE : C.ROTATE_COARSE)));
         boolean isRight = Editor.rightRotationMap.getOrDefault(player.getUniqueId(), false);
 

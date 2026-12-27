@@ -27,7 +27,20 @@ public class CopyPasteOption {
     private final List<Location> copiedEntitiesOffsets = new ArrayList<>();
     private int yRotation = 0;
     private int copyRadius = 5;
+    private boolean flipX = false;
+    private boolean flipZ = false;
     private Location copyPos;
+
+    public boolean isFlipX() { return flipX; }
+    public boolean isFlipZ() { return flipZ; }
+    public void toggleFlipX() { this.flipX = !this.flipX; }
+    public void toggleFlipZ() { this.flipZ = !this.flipZ; }
+    public String getFlipLabel() {
+        if (flipX && flipZ) return "X + Z";
+        if (flipX) return "X";
+        if (flipZ) return "Z";
+        return "None";
+    }
 
     public int getYRotation() {
         return yRotation;
@@ -77,6 +90,8 @@ public class CopyPasteOption {
         from.setWorld(null);
         copyPos = from;
         setYRotation(0);
+        this.flipX = false;
+        this.flipZ = false;
         return true;
     }
 
@@ -100,6 +115,14 @@ public class CopyPasteOption {
         List<Location> locations = new ArrayList<>(copiedEntitiesOffsets.size());
         for (Location offset : copiedEntitiesOffsets) {
             Location to = offset.clone().subtract(from);
+            if (flipX) {
+                to.setX(-to.getX());
+                to.setYaw(-to.getYaw());
+            }
+            if (flipZ) {
+                to.setZ(-to.getZ());
+                to.setYaw(180f - to.getYaw());
+            }
             if (rotationDegreesY != 0) {
                 Vector toVector = to.toVector().rotateAroundY(Math.PI * -rotationDegreesY / 180D);
                 to = new Location(null, toVector.getX(), toVector.getY(), toVector.getZ(),
@@ -124,6 +147,10 @@ public class CopyPasteOption {
         List<Entity> results = new ArrayList<>(allowedIndexes.size());
         for (int idx : allowedIndexes) {
             Entity en = copiedEntities.get(idx).createEntity(locations.get(idx));
+            if (en instanceof Display disp) {
+                if (flipX) ever.green.displayentities.command.DisplayEntities.Flip.applyMirrorTransform(disp, true);
+                if (flipZ) ever.green.displayentities.command.DisplayEntities.Flip.applyMirrorTransform(disp, false);
+            }
             en.teleport(locations.get(idx));
             results.add(en);
         }

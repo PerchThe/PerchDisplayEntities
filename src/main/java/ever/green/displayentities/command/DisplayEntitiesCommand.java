@@ -19,6 +19,8 @@ public class DisplayEntitiesCommand extends AbstractCommand {
         this.registerSubCommand(new Setitem(this));
         this.registerSubCommand(new Setblock(this));
         this.registerSubCommand(new Rename(this));
+        this.registerSubCommand(new Highlight(this));
+        this.registerSubCommand(new Flip(this));
     }
 
     public static DisplayEntitiesCommand get() {
