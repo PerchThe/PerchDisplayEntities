@@ -18,12 +18,14 @@ commands:
     description: allows to edit item in hand
     usage: /DisplayEntities
     aliases: [ de ]
-  DisplayEntitiesinfo:
-    description: display info of DisplayEntities
-    usage: /DisplayEntitiesinfo
-  DisplayEntitiesreload:
+  evergreendisplayentitiesinfo:
+    description: display info of EvergreenDisplayEntities
+    usage: /evergreendisplayentitiesinfo
+    aliases: [ displayentitiesinfo ]
+  evergreendisplayentitiesreload:
     description: reload configurations
-    usage: /DisplayEntitiesreload
+    usage: /evergreendisplayentitiesreload
+    aliases: [ displayentitiesreload ]
 permissions:
   DisplayEntities.admin:
     default: op
