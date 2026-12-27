@@ -47,23 +47,30 @@ public class CopyPasteOption {
         return copyRadius;
     }
 
+    public void setCopyRadius(int copyRadius) {
+        this.copyRadius = Math.max(1, Math.min(20, copyRadius));
+    }
+
     // Unsafe player-less copy() method removed. Forces developer to pass the player.
     public boolean copy(@Nullable Player player, @NotNull Collection<Entity> entities, @NotNull Location from) {
-        if (entities.isEmpty() || entities.size() > MAX_COPY)
+        if (entities.isEmpty())
+            return false;
+        List<Entity> eligible = new ArrayList<>();
+        for (Entity en : entities) {
+            if (en instanceof Display && (player == null || canEditHere(player, en.getLocation()))) {
+                eligible.add(en);
+            }
+        }
+        if (eligible.isEmpty() || eligible.size() > MAX_COPY)
             return false;
         copiedEntities.clear();
         copiedEntitiesOffsets.clear();
-        entities.stream()
-                .filter(en -> en instanceof Display)
-                // If player is null, it allows copy (e.g. for Console).
-                // But passing the player will securely trigger canEditHere.
-                .filter(en -> player == null || canEditHere(player, en.getLocation()))
-                .forEach(en -> {
-                    this.copiedEntities.add(en.createSnapshot());
-                    Location loc = en.getLocation();
-                    loc.setWorld(null);
-                    this.copiedEntitiesOffsets.add(loc);
-                });
+        for (Entity en : eligible) {
+            this.copiedEntities.add(en.createSnapshot());
+            Location loc = en.getLocation();
+            loc.setWorld(null);
+            this.copiedEntitiesOffsets.add(loc);
+        }
         if (copiedEntities.isEmpty())
             return false;
         from = from.clone();

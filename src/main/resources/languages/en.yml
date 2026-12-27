@@ -89,6 +89,15 @@ DisplayEntities:
     wrong-type: '&8» &cSelected display is not a Text Display.'
     none-selected: '&8» &cNo Display is currently selected.'
     success: '&8» &#48ab76Text Updated.'
+  rename:
+    description:
+      - '&#48ab76&lRename Selected Display Entity'
+      - ''
+      - '&8• &#7db597[name/clear] &8» &fLabel shown in /de selection GUIs'
+    params: '[name/clear]'
+    none-selected: '&8» &cNo Display is currently selected.'
+    success: '&8» &#48ab76Display renamed.'
+    cleared: '&8» &#48ab76Display name cleared.'
 editor:
   reminder: '&#7db597You are currently in Display Editor Mode.'
   all:
@@ -119,6 +128,9 @@ editor:
       - '&#48ab76Teleport to your location'
       - '&8• &fRight Click &8» &#7db597Teleport to feet'
       - '&8• &fLeft Click &8» &#7db597Teleport to eyes'
+    rename:
+      - '&#48ab76Rename Display &f(%name%)'
+      - '&8• &fAny Click &8» &#7db597Set label for organizing in GUIs'
     reset:
       - '&#48ab76Round Location'
       - '&8• &fAny Click &8» &#7db597Round XYZ to nearest block'
@@ -435,6 +447,45 @@ editor:
     block_wallheight2:
       - '&#48ab76Wall Connection (South & West) &f(%value%)'
       - '&8• &fLeft/Right &8» &#7db597Cycle values'
+    block_coppergolempose:
+      - '&#48ab76Copper Golem Pose &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Cycle poses'
+    block_sidechain:
+      - '&#48ab76Side Chain &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Cycle values'
+    block_creakingheartstate:
+      - '&#48ab76Creaking Heart State &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Cycle states'
+    block_hangingmosstip:
+      - '&#48ab76Hanging Moss Tip &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Toggle tip'
+    block_trialspawnerstate:
+      - '&#48ab76Trial Spawner State &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Cycle states'
+    block_vaultstate:
+      - '&#48ab76Vault State &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Cycle states'
+    block_ominous:
+      - '&#48ab76Ominous &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Toggle ominous'
+    block_crafterorientation:
+      - '&#48ab76Crafter Orientation &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Cycle orientation'
+    block_crafting:
+      - '&#48ab76Crafting &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Toggle crafting'
+    block_triggered:
+      - '&#48ab76Triggered &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Toggle triggered'
+    block_cracked:
+      - '&#48ab76Cracked &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Toggle cracked'
+    block_hasbook:
+      - '&#48ab76Has Book &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Toggle book'
+    block_signalfire:
+      - '&#48ab76Signal Fire &f(%value%)'
+      - '&8• &fLeft/Right &8» &#7db597Toggle signal fire'
   copy_paste:
     select:
       - '&#48ab76Select Nearest Display'
@@ -445,9 +496,10 @@ editor:
     copy:
       - '&#48ab76Copy Selected Display'
     copyrange:
-      - '&#48ab76Copy Near Entities &f(Radius: %radius% blocks)'
-      - '&8» &fLeft Click &8• &#7db597Select all nearby entities'
-      - '&8» &fRight Click &8• &#7db597Open nearby entities GUI'
+      - '&#48ab76Copy Nearby Displays &f(Last: %radius% blocks)'
+      - '&8» &fLeft Click &8• &#7db597Copy within 5 blocks'
+      - '&8» &fRight Click &8• &#7db597Choose radius (1–20 blocks)'
+      - '&8» &fShift+Right Click &8• &#7db597Open nearby entities GUI'
     paste:
       - '&#48ab76Paste Copied Entities &f(Copied: %value%)'
       - '&8» &fLeft/Right &8• &#7db597Paste to block location'

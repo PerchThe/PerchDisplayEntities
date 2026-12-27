@@ -2,7 +2,20 @@ package ever.green.displayentities.gui;
 
 import ever.green.displayentities.DisplayEntities;
 import ever.green.displayentities.SoundUtil;
+import ever.green.displayentities.UtilsString;
 import ever.green.displayentities.selection.SelectionManager;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import me.ryanhamshire.GriefPrevention.Claim;
+import me.ryanhamshire.GriefPrevention.GriefPrevention;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -156,6 +169,60 @@ public class SelectMobGui implements PagedGui {
         boolean rightClick = event.isRightClick();
         boolean leftClick = event.isLeftClick();
 
+        if (event.isShiftClick() && entity instanceof Display displayTarget) {
+            if (!canEditHere(player, displayTarget.getLocation())) {
+                player.sendMessage("§cYou are not trusted in this claim.");
+                SoundUtil.playSoundNo(player);
+                return;
+            }
+            player.closeInventory();
+            String current = displayTarget.getCustomName() != null ? displayTarget.getCustomName() : "";
+            Dialog dialog = Dialog.create(builder -> builder.empty()
+                    .base(DialogBase.builder(Component.text("Rename Display", TextColor.color(0x48ab76)))
+                            .canCloseWithEscape(true)
+                            .inputs(List.of(
+                                    DialogInput.text("de_name", Component.text("Label (leave blank to clear)"))
+                                            .initial(current)
+                                            .build()
+                            ))
+                            .build()
+                    )
+                    .type(DialogType.confirmation(
+                            ActionButton.builder(Component.text("Save", NamedTextColor.GREEN))
+                                    .action(DialogAction.customClick(
+                                            (view, audience) -> {
+                                                if (!(audience instanceof Player p)) return;
+                                                String raw = view.getText("de_name");
+                                                Bukkit.getScheduler().runTask(DisplayEntities.get(), () -> {
+                                                    if (displayTarget.isValid() && canEditHere(p, displayTarget.getLocation())) {
+                                                        String trimmed = raw == null ? "" : raw.trim();
+                                                        String formatted = trimmed.isEmpty() ? null : UtilsString.fix(trimmed, null, true);
+                                                        displayTarget.setCustomName(formatted);
+                                                        displayTarget.setCustomNameVisible(false);
+                                                        SoundUtil.playSoundUIClick(p);
+                                                    }
+                                                    updateInventory();
+                                                    p.openInventory(inv);
+                                                });
+                                            },
+                                            ClickCallback.Options.builder().uses(1).build()
+                                    ))
+                                    .build(),
+                            ActionButton.builder(Component.text("Cancel", NamedTextColor.RED))
+                                    .action(DialogAction.customClick(
+                                            (view, audience) -> {
+                                                if (!(audience instanceof Player p)) return;
+                                                Bukkit.getScheduler().runTask(DisplayEntities.get(), () -> p.openInventory(inv));
+                                            },
+                                            ClickCallback.Options.builder().uses(1).build()
+                                    ))
+                                    .build()
+                    ))
+            );
+            player.showDialog(dialog);
+            return;
+        }
+
         long now = System.currentTimeMillis();
         boolean isDoubleClick = leftClick && lastClickedSlot == event.getSlot() && (now - lastClickTime) <= DOUBLE_CLICK_THRESHOLD_MS;
 
@@ -262,6 +329,7 @@ public class SelectMobGui implements PagedGui {
                 addPositionLore(lore, entity);
                 lore.add("§7Left click to select, right click to deselect");
                 lore.add("§7Double left click to select only this entity");
+                lore.add("§eShift+Click §7to rename");
                 if (isSelected) {
                     lore.add("§f[SELECTED]");
                     meta.addEnchant(Enchantment.UNBREAKING, 1, true);
@@ -286,6 +354,7 @@ public class SelectMobGui implements PagedGui {
                 addPositionLore(lore, entity);
                 lore.add("§eLeft click §7to select, right click to deselect");
                 lore.add("§eDouble left click §7to select only this entity");
+                lore.add("§eShift+Click §7to rename");
                 if (isSelected) {
                     lore.add("§f[SELECTED]");
                     meta.addEnchant(Enchantment.UNBREAKING, 1, true);
@@ -298,11 +367,14 @@ public class SelectMobGui implements PagedGui {
             } else if (entity instanceof TextDisplay textDisplay) {
                 item = new ItemStack(Material.NAME_TAG);
                 ItemMeta meta = item.getItemMeta();
-                meta.setDisplayName("§bTextDisplay: " + (textDisplay.getText() != null ? textDisplay.getText() : "No Text"));
+                String custom = entity.getCustomName();
+                String textVal = textDisplay.getText() != null ? textDisplay.getText() : "No Text";
+                meta.setDisplayName("§bTextDisplay: " + (custom != null ? custom + " §8(" + textVal + "§8)" : textVal));
                 List<String> lore = new ArrayList<>();
                 addPositionLore(lore, entity);
                 lore.add("§7Left click to select, right click to deselect");
                 lore.add("§7Double left click to select only this entity");
+                lore.add("§eShift+Click §7to rename");
                 if (isSelected) {
                     lore.add("§f[SELECTED]");
                     meta.addEnchant(Enchantment.UNBREAKING, 1, true);
@@ -350,6 +422,13 @@ public class SelectMobGui implements PagedGui {
             distanceStr = "N/A (different world)";
         }
         lore.add("§7Dist: §f" + distanceStr);
+    }
+
+    private boolean canEditHere(Player p, Location loc) {
+        if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return true;
+        Claim claim = GriefPrevention.instance.dataStore.getClaimAt(loc, false, null);
+        if (claim == null) return true;
+        return claim.allowBuild(p, loc.getBlock().getType()) == null;
     }
 
     private String format2(double d) {

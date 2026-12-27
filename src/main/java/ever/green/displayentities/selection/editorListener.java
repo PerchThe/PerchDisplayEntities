@@ -259,8 +259,8 @@ public class editorListener implements Listener {
         int slot = event.getPlayer().getInventory().getHeldItemSlot();
         Display sel = SelectionManager.getSelection(event.getPlayer());
 
-        // EXIT is solely on Slot 7, and ONLY when on the POSITION page.
-        if (slot == 7 && editor == Editor.POSITION) {
+        // EXIT is on Slot 7 on every editor page.
+        if (slot == 7) {
             SelectionManager.seteditor(event.getPlayer(), null);
             return;
         }
@@ -350,23 +350,90 @@ public class editorListener implements Listener {
                 }
             }
             case 2 -> {
-                if (!isLeftClick) {
-                    BoundingBox box = new BoundingBox().shift(player.getLocation()).expand(option.getCopyRadius());
+                if (isLeftClick) {
+                    // Left-click: copy all editable Display entities within 5 blocks
+                    BoundingBox box = new BoundingBox().shift(player.getLocation()).expand(5);
                     Collection<Entity> list = player.getWorld().getNearbyEntities(box, (en) ->
-                            !(en instanceof Player) && !en.getScoreboardTags().contains("gp_vis"));
+                            en instanceof Display && !en.getScoreboardTags().contains("gp_vis"));
                     if (!option.copy(player, list, player.getLocation())) {
+                        player.sendMessage("§cNo editable display entities found within 5 blocks.");
                         SoundUtil.playSoundNo(player);
                         return;
                     }
                     SoundUtil.playSoundUIClick(player);
                     editor.setup(player);
                     Util.flashEntities(player, list);
-                }
-                else {
+                    player.sendMessage("§aCopied " + option.getCopiedEntitiesSize() + " display entities within 5 blocks.");
+                } else if (sneak) {
+                    // Shift+Right-click: open nearby entities copy GUI
                     BoundingBox box = new BoundingBox().shift(player.getLocation()).expand(option.getCopyRadius());
                     Collection<Entity> list = player.getWorld().getNearbyEntities(box, (en) ->
                             !(en instanceof Player) && !en.getScoreboardTags().contains("gp_vis"));
-                    player.openInventory(new SelectMobGui(player,list,true).getInventory());
+                    player.openInventory(new SelectMobGui(player, list, true).getInventory());
+                } else {
+                    // Right-click: open Dialog to specify copy radius (1-20 blocks)
+                    Dialog dialog = Dialog.create(builder -> builder.empty()
+                            .base(DialogBase.builder(Component.text("Copy Nearby Displays", TextColor.color(0x48ab76)))
+                                    .canCloseWithEscape(true)
+                                    .inputs(List.of(
+                                            DialogInput.text("copy_radius", Component.text("Radius in blocks (1–20)"))
+                                                    .initial(String.valueOf(option.getCopyRadius()))
+                                                    .build()
+                                    ))
+                                    .build()
+                            )
+                            .type(DialogType.confirmation(
+                                    ActionButton.builder(Component.text("Copy", NamedTextColor.GREEN))
+                                            .action(DialogAction.customClick(
+                                                    (view, audience) -> {
+                                                        if (!(audience instanceof Player p)) return;
+                                                        String raw = view.getText("copy_radius");
+                                                        org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
+                                                            int radius;
+                                                            try {
+                                                                radius = Integer.parseInt(raw == null ? "" : raw.trim());
+                                                            } catch (NumberFormatException ex) {
+                                                                p.sendMessage("§cInvalid radius! Enter a whole number between 1 and 20.");
+                                                                SoundUtil.playSoundNo(p);
+                                                                return;
+                                                            }
+                                                            if (radius < 1 || radius > 20) {
+                                                                p.sendMessage("§cRadius must be between 1 and 20 blocks.");
+                                                                SoundUtil.playSoundNo(p);
+                                                                return;
+                                                            }
+                                                            CopyPasteOption opt = SelectionManager.getCopyPasteOption(p);
+                                                            opt.setCopyRadius(radius);
+                                                            BoundingBox box = new BoundingBox().shift(p.getLocation()).expand(radius);
+                                                            Collection<Entity> list = p.getWorld().getNearbyEntities(box, (en) ->
+                                                                    en instanceof Display && !en.getScoreboardTags().contains("gp_vis"));
+                                                            if (!opt.copy(p, list, p.getLocation())) {
+                                                                p.sendMessage("§cNo editable display entities found within " + radius + " blocks (max 200).");
+                                                                SoundUtil.playSoundNo(p);
+                                                                editor.setup(p);
+                                                                return;
+                                                            }
+                                                            SoundUtil.playSoundUIClick(p);
+                                                            editor.setup(p);
+                                                            Util.flashEntities(p, list);
+                                                            p.sendMessage("§aCopied " + opt.getCopiedEntitiesSize() + " display entities within " + radius + " blocks.");
+                                                        });
+                                                    },
+                                                    ClickCallback.Options.builder().uses(1).build()
+                                            ))
+                                            .build(),
+                                    ActionButton.builder(Component.text("Cancel", NamedTextColor.RED))
+                                            .action(DialogAction.customClick(
+                                                    (view, audience) -> {
+                                                        if (!(audience instanceof Player p)) return;
+                                                        org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> editor.setup(p));
+                                                    },
+                                                    ClickCallback.Options.builder().uses(1).build()
+                                            ))
+                                            .build()
+                            ))
+                    );
+                    player.showDialog(dialog);
                 }
             }
             case 3 -> {
@@ -837,6 +904,59 @@ public class editorListener implements Listener {
     }
 
     private void positionHandleClick(Player player, int slot, boolean isLeftClick, Set<Display> selections, boolean sneak, Editor mode) {
+        if (slot == 5) {
+            Display primary = SelectionManager.getSelection(player);
+            String initialName = (primary != null && primary.getCustomName() != null) ? primary.getCustomName() : "";
+            Set<Display> targets = new LinkedHashSet<>(selections);
+            Dialog dialog = Dialog.create(builder -> builder.empty()
+                    .base(DialogBase.builder(Component.text("Rename Display", TextColor.color(0x48ab76)))
+                            .canCloseWithEscape(true)
+                            .inputs(List.of(
+                                    DialogInput.text("de_name", Component.text("Label (leave blank to clear)"))
+                                            .initial(initialName)
+                                            .build()
+                            ))
+                            .build()
+                    )
+                    .type(DialogType.confirmation(
+                            ActionButton.builder(Component.text("Save", NamedTextColor.GREEN))
+                                    .action(DialogAction.customClick(
+                                            (view, audience) -> {
+                                                if (!(audience instanceof Player p)) return;
+                                                String raw = view.getText("de_name");
+                                                org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
+                                                    String trimmed = raw == null ? "" : raw.trim();
+                                                    String formatted = trimmed.isEmpty() ? null : ever.green.displayentities.UtilsString.fix(trimmed, null, true);
+                                                    int updated = 0;
+                                                    for (Display d : targets) {
+                                                        if (d != null && d.isValid() && canEditHere(p, d.getLocation())) {
+                                                            d.setCustomName(formatted);
+                                                            d.setCustomNameVisible(false);
+                                                            updated++;
+                                                        }
+                                                    }
+                                                    SoundUtil.playSoundUIClick(p);
+                                                    mode.setup(p);
+                                                    sendActionBarFeedback(p, formatted == null ? " §8| §aName Cleared (" + updated + ")" : " §8| §aRenamed (" + updated + ")");
+                                                });
+                                            },
+                                            ClickCallback.Options.builder().uses(1).build()
+                                    ))
+                                    .build(),
+                            ActionButton.builder(Component.text("Cancel", NamedTextColor.RED))
+                                    .action(DialogAction.customClick(
+                                            (view, audience) -> {
+                                                if (!(audience instanceof Player p)) return;
+                                                org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> mode.setup(p));
+                                            },
+                                            ClickCallback.Options.builder().uses(1).build()
+                                    ))
+                                    .build()
+                    ))
+            );
+            player.showDialog(dialog);
+            return;
+        }
         double move = (isLeftClick ? -1 : 1) * (sneak ? C.MOVE_FINE : C.MOVE_COARSE);
         for (Display sel : selections) {
             Location current = sel.getLocation();

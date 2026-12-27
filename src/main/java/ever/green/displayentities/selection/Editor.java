@@ -100,12 +100,8 @@ public enum Editor {
         // Page is strictly Slot 8
         inv.setItem(8, setDesc(craftItem(Material.PAPER, ordinal() + 1), player, "editor.all.page"));
 
-        // Exit is strictly Slot 7, and only on the first page
-        if (this == Editor.POSITION) {
-            inv.setItem(7, setDesc(craftItem(Material.RED_STAINED_GLASS_PANE), player, "editor.all.exit"));
-        } else {
-            inv.setItem(7, null);
-        }
+        // Exit is strictly Slot 7 on every page
+        inv.setItem(7, setDesc(craftItem(Material.RED_STAINED_GLASS_PANE), player, "editor.all.exit"));
 
         if (display == null && this != COPY_PASTE) {
             for (int i = 0; i < 7; i++)
@@ -127,7 +123,8 @@ public enum Editor {
                 inv.setItem(2, setDesc(craftItem(Material.EMERALD), player, "editor.position.z", holders));
                 inv.setItem(3, null);
                 inv.setItem(4, setDesc(craftItem(Material.ENDER_PEARL), player, "editor.position.teleport"));
-                inv.setItem(5, null);
+                String currentName = display.getCustomName() != null ? display.getCustomName() : "None";
+                inv.setItem(5, setDesc(craftItem(Material.NAME_TAG), player, "editor.position.rename", "%name%", currentName));
                 inv.setItem(6, setDesc(craftItem(Material.ANVIL), player, "editor.position.reset"));
             }
             case ROTATION -> {
