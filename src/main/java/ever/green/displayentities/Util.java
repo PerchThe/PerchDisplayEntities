@@ -25,12 +25,20 @@ import java.util.regex.Pattern;
 public class Util {
 
     private static final int MAX_COMPLETES = 100;
-    private static final int GAME_MAIN_VERSION = Integer.parseInt(
-            Bukkit.getBukkitVersion().split("-")[0].split("\\.")[0]);
-    private static final int GAME_VERSION = Integer.parseInt(
-            Bukkit.getBukkitVersion().split("-")[0].split("\\.")[1]);
-    private static final int GAME_SUB_VERSION = Bukkit.getBukkitVersion().split("-")[0].split("\\.").length < 3 ? 0 : Integer.parseInt(
-            Bukkit.getBukkitVersion().split("-")[0].split("\\.")[2]);
+    private static final int GAME_MAIN_VERSION = parseVersionPart(0);
+    private static final int GAME_VERSION = parseVersionPart(1);
+    private static final int GAME_SUB_VERSION = parseVersionPart(2);
+
+    private static int parseVersionPart(int index) {
+        try {
+            String[] parts = Bukkit.getBukkitVersion().split("-")[0].split("\\.");
+            if (index >= parts.length) return 0;
+            String digits = parts[index].replaceAll("[^0-9].*$", "");
+            return digits.isEmpty() ? 0 : Integer.parseInt(digits);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
 
 
     public static void flashEntities(@NotNull Player player, @NotNull Entity entity) {
