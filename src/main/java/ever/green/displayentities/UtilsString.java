@@ -2,6 +2,8 @@ package ever.green.displayentities;
 
 import ever.green.displayentities.compability.Hooks;
 import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -193,6 +195,35 @@ public class UtilsString {
         if (text == null)
             return null;
         return ChatColor.stripColor(text);
+    }
+
+    /**
+     * Converts raw TextDisplay input (supporting &amp; colors, &amp;#RRGGBB hex, MiniMessage, \n newlines,
+     * classic EvergreenChat emojis, and Minecraft 26.x sprites) into an Adventure Component.
+     */
+    public static Component toDisplayComponent(@Nullable String raw) {
+        if (raw == null || raw.isEmpty()) return Component.empty();
+        String withNewlines = raw.replace("\\n", "\n");
+        String fixed = fix(withNewlines, null, true);
+        Component comp = LegacyComponentSerializer.legacySection().deserialize(fixed);
+        return applyEvergreenEmojisAndSprites(comp, 12);
+    }
+
+    public static Component applyEvergreenEmojisAndSprites(Component input, int maxSprites) {
+        if (input == null) return Component.empty();
+        try {
+            Class<?> util = Class.forName("ever.green.util.SpriteUtil");
+            try {
+                Object res = util.getMethod("applyEmojisAndSprites", Component.class, int.class)
+                        .invoke(null, input, maxSprites);
+                if (res instanceof Component c) return c;
+            } catch (NoSuchMethodException ignored) {
+                Object res = util.getMethod("applySprites", Component.class, int.class)
+                        .invoke(null, input, maxSprites);
+                if (res instanceof Component c) return c;
+            }
+        } catch (Throwable ignored) {}
+        return input;
     }
 
 }

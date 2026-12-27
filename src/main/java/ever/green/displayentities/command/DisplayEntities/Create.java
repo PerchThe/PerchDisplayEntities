@@ -152,13 +152,10 @@ public class Create extends SubCmd {
 
     // create text [text=Hologram]
     private void text(Player player, String alias, String[] args) {
-        String text = "Hologram";
+        String rawText = "Hologram";
         if (args.length > 2) {
-            text = String.join(" ", Arrays.asList(args).subList(2, args.length));
+            rawText = String.join(" ", Arrays.asList(args).subList(2, args.length));
         }
-        // TODO fix text
-        // TODO apply censure or bypass it
-        text = UtilsString.fix(text, null, true);
 
         Location loc = player.getLocation().clone();
         loc.setYaw(0);
@@ -176,7 +173,7 @@ public class Create extends SubCmd {
         textDisplay.setGlowing(false);
         textDisplay.setBrightness(null);
 
-        textDisplay.setText(text);
+        textDisplay.text(UtilsString.toDisplayComponent(rawText));
         setOwner(textDisplay, player);
         SelectionManager.select(player, textDisplay);
         if (!SelectionManager.isOneditor(player))

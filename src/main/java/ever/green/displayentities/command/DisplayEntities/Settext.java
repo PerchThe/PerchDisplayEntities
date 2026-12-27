@@ -34,8 +34,7 @@ public class Settext extends SubCmd {
         if (args.length > 1) {
             text = String.join(" ", Arrays.asList(args).subList(1, args.length));
         }
-        text = UtilsString.fix(text, null, true);
-        ((TextDisplay) sel).setText(text);
+        ((TextDisplay) sel).text(UtilsString.toDisplayComponent(text));
         sendLanguageString("success", null, sender);
     }
 
