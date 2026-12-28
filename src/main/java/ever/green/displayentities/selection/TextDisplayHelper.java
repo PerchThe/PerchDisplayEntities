@@ -156,7 +156,7 @@ public final class TextDisplayHelper {
                 .hoverEvent(HoverEvent.showText(Component.text("Auto-fill full text in chat", NamedTextColor.GRAY)));
 
         Component popupBtn = Component.text("[Popup Editor]", NamedTextColor.AQUA)
-                .clickEvent(ClickEvent.runCommand("/de edittext"))
+                .clickEvent(ClickEvent.runCommand("/de texteditor"))
                 .hoverEvent(HoverEvent.showText(Component.text("Open pre-filled multiline popup editor", NamedTextColor.GRAY)));
 
         player.sendMessage(Component.text(" ")

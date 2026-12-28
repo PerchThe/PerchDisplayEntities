@@ -15,8 +15,8 @@ import java.util.List;
 
 public class Edittext extends SubCmd {
     public Edittext(@NotNull AbstractCommand cmd) {
-        super("edittext", cmd, true, false);
-        addAliases("et");
+        super("texteditor", cmd, true, false);
+        addAliases("te", "et", "edittext");
     }
 
     @Override

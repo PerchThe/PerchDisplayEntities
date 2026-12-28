@@ -840,12 +840,7 @@ public class editorListener implements Listener {
                             SoundUtil.playSoundNo(player);
                             return;
                         }
-                        if (isLeftClick) {
-                            TextDisplayHelper.openEditDialog(player, display, editor);
-                        } else {
-                            TextDisplayHelper.sendInteractiveLines(player, display);
-                            SoundUtil.playSoundUIClick(player);
-                        }
+                        TextDisplayHelper.openEditDialog(player, display, editor);
                         return;
                     }
                 }
@@ -1323,6 +1318,18 @@ public class editorListener implements Listener {
                     ))
             );
             player.showDialog(dialog);
+            return;
+        }
+        if (slot == 3) {
+            Display primary = SelectionManager.getSelection(player);
+            if (primary instanceof TextDisplay td) {
+                if (!SelectionManager.isWithinEditRange(player, td) || !canEditHere(player, td.getLocation())) {
+                    player.sendMessage("§cYou are not trusted in this claim.");
+                    SoundUtil.playSoundNo(player);
+                    return;
+                }
+                TextDisplayHelper.openEditDialog(player, td, mode);
+            }
             return;
         }
         double move = (isLeftClick ? -1 : 1) * (sneak ? C.MOVE_FINE : C.MOVE_COARSE);

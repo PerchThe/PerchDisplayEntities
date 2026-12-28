@@ -121,7 +121,7 @@ public enum Editor {
                 inv.setItem(0, setDesc(craftItem(Material.LAPIS_LAZULI), player, "editor.position.x", holders));
                 inv.setItem(1, setDesc(craftItem(Material.REDSTONE), player, "editor.position.y", holders));
                 inv.setItem(2, setDesc(craftItem(Material.EMERALD), player, "editor.position.z", holders));
-                inv.setItem(3, null);
+                inv.setItem(3, (display instanceof TextDisplay) ? craftEditTextButton() : null);
                 inv.setItem(4, setDesc(craftItem(Material.ENDER_PEARL), player, "editor.position.teleport"));
                 String currentName = display.getCustomName() != null ? display.getCustomName() : "None";
                 inv.setItem(5, setDesc(craftItem(Material.NAME_TAG), player, "editor.position.rename", "%name%", currentName));
@@ -247,17 +247,7 @@ public enum Editor {
                     inv.setItem(5, setDesc(craftItem(Material.STRING), player,
                             "editor.entity_specific.text_line_width", "%value%", String.valueOf(textDisplay.getLineWidth())));
 
-                    ItemStack editTextBtn = craftItem(Material.BOOK);
-                    ItemMeta editTextMeta = editTextBtn.getItemMeta();
-                    if (editTextMeta != null) {
-                        editTextMeta.setDisplayName(ever.green.displayentities.UtilsString.fix("&#48ab76Edit Text", null, true));
-                        editTextMeta.setLore(List.of(
-                                ever.green.displayentities.UtilsString.fix("&8» &fLeft Click &8• &#7db597Open multiline popup editor", null, true),
-                                ever.green.displayentities.UtilsString.fix("&8» &fRight Click &8• &#7db597Open line-by-line chat editor", null, true)
-                        ));
-                        editTextBtn.setItemMeta(editTextMeta);
-                    }
-                    inv.setItem(6, editTextBtn);
+                    inv.setItem(6, craftEditTextButton());
                 } else if (display instanceof BlockDisplay) {
                     BlockData data = ((BlockDisplay) display).getBlock();
                     List<BlockDataInteractor> datas = BlockDataUtil.getBlockDataValues(data);
@@ -389,6 +379,19 @@ public enum Editor {
         meta.addItemFlags(ItemFlag.values());
         item.setItemMeta(meta);
         return item;
+    }
+
+    private ItemStack craftEditTextButton() {
+        ItemStack btn = craftItem(Material.BOOK);
+        ItemMeta meta = btn.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ever.green.displayentities.UtilsString.fix("&#48ab76Text Editor", null, true));
+            meta.setLore(List.of(
+                    ever.green.displayentities.UtilsString.fix("&8» &fAny Click &8• &#7db597Open multiline text editor", null, true)
+            ));
+            btn.setItemMeta(meta);
+        }
+        return btn;
     }
 
     private ItemStack craftFiller() {
