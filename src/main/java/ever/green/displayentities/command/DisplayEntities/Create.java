@@ -35,21 +35,30 @@ public class Create extends SubCmd {
 
     @Override
     public void onCommand(CommandSender sender, String alias, String[] args) {
+        Player player = (Player) sender;
+        if (player.isDead()) {
+            player.sendMessage("§cYou cannot create display entities while dead.");
+            return;
+        }
+        if (SelectionManager.isInOtherEditor(player)) {
+            player.sendMessage("§cYou must exit your current editor before using /de!");
+            return;
+        }
         if (args.length < 2) {
             onFail(sender, alias);
             return;
         }
         switch (args[1].toLowerCase(Locale.ENGLISH)) {
             case "item" -> {
-                item((Player) sender, alias, args);
+                item(player, alias, args);
                 return;
             }
             case "block" -> {
-                block((Player) sender, alias, args);
+                block(player, alias, args);
                 return;
             }
             case "text" -> {
-                text((Player) sender, alias, args);
+                text(player, alias, args);
                 return;
             }
         }

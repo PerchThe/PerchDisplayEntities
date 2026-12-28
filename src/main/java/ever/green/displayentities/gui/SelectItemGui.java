@@ -45,7 +45,8 @@ public class SelectItemGui implements Gui {
             return;
         }
         Display display = SelectionManager.getSelection(player);
-        if (display == null) {
+        if (display == null || !SelectionManager.isWithinEditRange(player, display)
+                || !SelectionManager.canEditHere(player, display.getLocation())) {
             player.closeInventory();
             SoundUtil.playSoundNo(player);
             return;
@@ -78,7 +79,11 @@ public class SelectItemGui implements Gui {
 
     @Override
     public void onOpen(@NotNull InventoryOpenEvent event) {
-        ItemStack[] items = SelectionManager.getInventoryBackup((Player) event.getPlayer());
+        Player opener = (Player) event.getPlayer();
+        ItemStack[] items = SelectionManager.getInventoryBackup(opener);
+        if (items == null) {
+            items = opener.getInventory().getStorageContents();
+        }
         if (items != null) {
             for (int i = 0; i < items.length && i < inv.getSize(); i++) {
                 inv.setItem(i, items[i]);

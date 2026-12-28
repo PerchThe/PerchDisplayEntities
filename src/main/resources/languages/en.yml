@@ -2,7 +2,7 @@ player-only: '&8» &cCommand for Players only'
 no-item-on-hand: '&8» &cYou need to hold an item in hand'
 lack-permission: '&8» &cYou lack permission: %permission%'
 lack-permission-generic: '&8» &cYou don''t have permission to use this command.'
-DisplayEntities:
+displayentities:
   help-header: '&#7db597&lDisplay Entities &8• &fHelp'
   create:
     description:
@@ -40,6 +40,8 @@ DisplayEntities:
     entity-uuid-not-found: '&8» &cNo matching entity with that ID.'
     none-found: '&8» &cNo Display was found around you.'
     success: '&8» &#48ab76Selected entity.'
+    radius-clamped: '&8» &cRadius clamped to &#7db597%radius% &cblocks.'
+    selected-multiple: '&8» &#48ab76Selected &#7db597%amount% &#48ab76display entities.'
   deselect:
     description:
       - '&#48ab76&lDeselect Display Entity'
@@ -572,45 +574,3 @@ gui:
       - '&#48ab76&lGo Back'
       - ''
       - '&8» &fClick to return'
-displayentities:
-  select:
-    none-found: ''
-    success: ''
-    params: ''
-    description: []
-    selected-multiple: '5'
-  editor:
-    success-enabled: ''
-    params: ''
-    description: []
-  create:
-    success-text: ''
-    success-block: ''
-    params: ''
-    description: []
-    success-item: ''
-    wrong-block-type: ''
-  delete:
-    success: ''
-    params: ''
-    description: []
-    none-selected: ''
-  settext:
-    success: ''
-    params: ''
-    description: []
-    none-selected: ''
-  help-header: '&#7db597&lDisplayEntities &8• &fHelp'
-  deselect:
-    params: ''
-    description: []
-    success: ''
-    none-selected: ''
-  setitem:
-    params: ''
-    description: []
-    success: ''
-    none-selected: ''
-  setblock:
-    params: ''
-    description: []

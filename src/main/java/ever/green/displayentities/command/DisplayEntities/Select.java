@@ -23,6 +23,14 @@ public class Select extends SubCmd {
     public void onCommand(CommandSender sender, String alias, String[] args) {
         double radius = C.DEFAULT_SELECT_RADIUS;
         Player player = ((Player) sender);
+        if (player.isDead()) {
+            player.sendMessage("§cYou cannot use /de while dead.");
+            return;
+        }
+        if (SelectionManager.isInOtherEditor(player)) {
+            player.sendMessage("§cYou must exit your current editor before using /de!");
+            return;
+        }
 
         if (args.length > 1) {
             String arg = args[1];
@@ -35,7 +43,7 @@ public class Select extends SubCmd {
                 }
                 if (radius > 10) {
                     radius = 10;
-                    sendLanguageString("radius-clamped", "10", sender); // Fixed: pass String, not Map
+                    sendLanguageString("radius-clamped", null, sender, "%radius%", "10");
                 }
                 // MULTI-SELECTION: Do NOT clear previous selections
                 selectAllDisplays(player, radius, sender);
@@ -50,7 +58,9 @@ public class Select extends SubCmd {
                 List<Entity> entities = player.getNearbyEntities(48, 800, 48);
                 Display target = null;
                 for (Entity entity : entities) {
-                    if (entity instanceof Display disp && entity.getUniqueId().equals(uuid)) {
+                    if (entity instanceof Display disp
+                            && !entity.getScoreboardTags().contains("gp_vis")
+                            && entity.getUniqueId().equals(uuid)) {
                         target = disp;
                         break;
                     }
@@ -82,7 +92,7 @@ public class Select extends SubCmd {
     private void selectAllDisplays(Player player, double radius, CommandSender sender) {
         List<Display> found = new ArrayList<>();
         for (Entity en : player.getNearbyEntities(radius, radius, radius)) {
-            if (en instanceof Display) {
+            if (en instanceof Display && !en.getScoreboardTags().contains("gp_vis")) {
                 found.add((Display) en);
             }
         }
@@ -98,7 +108,7 @@ public class Select extends SubCmd {
             SelectionManager.seteditor(player, Editor.POSITION);
         else
             mode.setup(player);
-        sendLanguageString("selected-multiple", String.valueOf(found.size()), sender); // Fixed: pass String, not Map
+        sendLanguageString("selected-multiple", null, sender, "%amount%", String.valueOf(found.size()));
     }
 
     // Helper to select the closest Display within a radius (single-select)
@@ -106,7 +116,7 @@ public class Select extends SubCmd {
         Display target = null;
         double minDistSq = Double.MAX_VALUE;
         for (Entity en : player.getNearbyEntities(Math.min(200, radius), Math.min(200, radius), Math.min(200, radius))) {
-            if (en instanceof Display) {
+            if (en instanceof Display && !en.getScoreboardTags().contains("gp_vis")) {
                 double distSq = en.getLocation().distanceSquared(player.getLocation());
                 if (target == null || distSq < minDistSq) {
                     target = (Display) en;
@@ -130,7 +140,8 @@ public class Select extends SubCmd {
     @Override
     public List<String> onComplete(CommandSender sender, String[] args) {
         if (args.length == 2 && sender instanceof Player p) {
-            Collection<Entity> entities = p.getWorld().getNearbyEntities(p.getLocation(), 5, 8, 5, (entity -> entity instanceof Display));
+            Collection<Entity> entities = p.getWorld().getNearbyEntities(p.getLocation(), 5, 8, 5,
+                    (entity -> entity instanceof Display && !entity.getScoreboardTags().contains("gp_vis")));
             List<String> completions = Util.complete(args[1], entities, entity -> entity.getUniqueId().toString(), entity -> true);
             completions.addAll(List.of("5", "10"));
             return completions;

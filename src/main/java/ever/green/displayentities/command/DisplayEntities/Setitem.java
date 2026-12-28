@@ -34,6 +34,14 @@ public class Setitem extends SubCmd {
             sendLanguageString("wrong-type", null, sender);
             return;
         }
+        if (!SelectionManager.isWithinEditRange(player, sel)) {
+            player.sendMessage("§cSelected display is too far away or in another world.");
+            return;
+        }
+        if (!SelectionManager.canEditHere(player, sel.getLocation())) {
+            player.sendMessage("§cYou need to be trusted to use this command here.");
+            return;
+        }
         //ItemStack item;
         if (args.length > 1) {
             try {

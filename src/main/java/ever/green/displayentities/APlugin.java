@@ -176,7 +176,13 @@ public abstract class APlugin extends JavaPlugin {
                 log(ChatColor.GOLD, "#", "Enabled (took &e" + (System.currentTimeMillis() - now) + "&f ms)");
                 return;
             }
-            new PlaceHolders().register();
+            if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+                try {
+                    new PlaceHolders().register();
+                } catch (Throwable t) {
+                    this.log(ChatColor.YELLOW + "Failed to register PlaceholderAPI expansion: " + t.getMessage());
+                }
+            }
 
 
             //String[] version = Bukkit.getServer().getBukkitVersion().split("\\.");

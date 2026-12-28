@@ -94,7 +94,7 @@ public class Flip extends SubCmd {
     public static int mirrorDisplays(Player player, Collection<Display> selections, boolean mirrorX) {
         List<Display> valid = new ArrayList<>();
         for (Display d : selections) {
-            if (d != null && d.isValid() && canEditHere(player, d.getLocation())) {
+            if (d != null && SelectionManager.isWithinEditRange(player, d) && canEditHere(player, d.getLocation())) {
                 valid.add(d);
             }
         }

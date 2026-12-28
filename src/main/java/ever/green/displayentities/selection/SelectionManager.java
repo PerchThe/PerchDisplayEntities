@@ -1,15 +1,24 @@
 package ever.green.displayentities.selection;
 
+import ever.green.displayentities.C;
 import ever.green.displayentities.DisplayEntities;
 import ever.green.displayentities.Util;
+import me.ryanhamshire.GriefPrevention.Claim;
+import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.ComponentBuilder;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
@@ -19,9 +28,12 @@ import java.util.*;
 
 public class SelectionManager {
 
+    public static final NamespacedKey EDITOR_ACTIVE_KEY = new NamespacedKey("evergreen", "editor_active");
+    public static final String EDITOR_TAG = "de";
+
     // Multi-selection support: each player can have a set of selected Displays
     private static final HashMap<Player, Set<Display>> selections = new HashMap<>();
-    private static final HashMap<Player, CopyPasteOption> pasteOptions = new HashMap<>();
+    private static final HashMap<UUID, CopyPasteOption> pasteOptions = new HashMap<>();
     private static final HashMap<Player, Editor> editor = new HashMap<>();
     private static final HashMap<Player, ItemStack[]> inventoryBackup = new HashMap<>();
     private static final HashMap<Player, ItemStack[]> offhandBackup = new HashMap<>();
@@ -29,6 +41,37 @@ public class SelectionManager {
     private static BukkitTask cornerFlash;
 
     private static final int MAX_SELECTION = 100;
+
+    public static boolean isInOtherEditor(@Nullable Player player) {
+        if (player == null) return false;
+        String activeTag = player.getPersistentDataContainer().get(EDITOR_ACTIVE_KEY, PersistentDataType.STRING);
+        if (activeTag != null && !EDITOR_TAG.equals(activeTag)) {
+            return true;
+        }
+        return !isOneditor(player) && player.hasMetadata("evergreen_editor_active");
+    }
+
+    public static void clearStaleEditorLock(@Nullable Player player) {
+        if (player == null || isOneditor(player)) return;
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        if (EDITOR_TAG.equals(pdc.get(EDITOR_ACTIVE_KEY, PersistentDataType.STRING))) {
+            pdc.remove(EDITOR_ACTIVE_KEY);
+        }
+        player.removeMetadata("evergreen_editor_active", DisplayEntities.get());
+    }
+
+    public static boolean canEditHere(@NotNull Player player, @NotNull Location location) {
+        if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return true;
+        Claim claim = GriefPrevention.instance.dataStore.getClaimAt(location, false, null);
+        if (claim == null) return true;
+        return claim.allowBuild(player, location.getBlock().getType()) == null;
+    }
+
+    public static boolean isWithinEditRange(@NotNull Player player, @Nullable Display display) {
+        if (display == null || !display.isValid()) return false;
+        if (!display.getWorld().equals(player.getWorld())) return false;
+        return display.getLocation().distanceSquared(player.getLocation()) <= C.MAX_EDIT_RADIUS_SQUARED;
+    }
 
     @Nullable
     public static ItemStack[] getInventoryBackup(@NotNull Player player) {
@@ -132,21 +175,35 @@ public class SelectionManager {
         return geteditor(player) != null;
     }
 
-    public static void seteditor(@NotNull Player player, @Nullable Editor mode) {
+    public static boolean seteditor(@NotNull Player player, @Nullable Editor mode) {
         Editor now = geteditor(player);
-        if (now == mode)
-            return;
+        if (now == mode) {
+            if (mode == null) clearStaleEditorLock(player);
+            return false;
+        }
 
         // Entry Logic
         if (!editor.containsKey(player)) {
-            // Stop them if EntityEditor is active!
-            if (player.hasMetadata("evergreen_editor_active")) {
+            if (mode == null) {
+                clearStaleEditorLock(player);
+                return false;
+            }
+            if (player.isDead() || !player.isOnline()) {
+                player.sendMessage("§cYou cannot enter editor mode while dead.");
+                return false;
+            }
+            // Stop them if EntityEditor or ArtMap is active!
+            if (isInOtherEditor(player)) {
                 player.sendMessage("§cYou must exit your current editor before opening another!");
-                return;
+                return false;
             }
 
-            // Set the lock so EntityEditor can't open
-            player.setMetadata("evergreen_editor_active", new org.bukkit.metadata.FixedMetadataValue(ever.green.displayentities.DisplayEntities.get(), true));
+            // Close any open inventory so cursor items return safely before snapshotting
+            player.closeInventory();
+
+            // Set the shared PDC + metadata lock so EntityEditor/ArtMap/Graves/Shulkers see it
+            player.getPersistentDataContainer().set(EDITOR_ACTIVE_KEY, PersistentDataType.STRING, EDITOR_TAG);
+            player.setMetadata("evergreen_editor_active", new FixedMetadataValue(DisplayEntities.get(), EDITOR_TAG));
 
             inventoryBackup.put(player, player.getInventory().getStorageContents());
             offhandBackup.put(player, player.getInventory().getExtraContents());
@@ -160,13 +217,21 @@ public class SelectionManager {
         if (mode == null) {
             editor.remove(player);
             selections.remove(player);
-            player.getInventory().setStorageContents(inventoryBackup.remove(player));
-            player.getInventory().setExtraContents(offhandBackup.remove(player));
-            player.getInventory().setArmorContents(equipmentBackup.remove(player));
+            player.getInventory().clear();
+            ItemStack[] storage = inventoryBackup.remove(player);
+            ItemStack[] extra = offhandBackup.remove(player);
+            ItemStack[] armor = equipmentBackup.remove(player);
+            if (storage != null) player.getInventory().setStorageContents(storage);
+            if (extra != null) player.getInventory().setExtraContents(extra);
+            if (armor != null) player.getInventory().setArmorContents(armor);
             player.playSound(player, Sound.UI_BUTTON_CLICK, 1F, 0.1F);
 
-            // Remove the lock so other editors can open again
-            player.removeMetadata("evergreen_editor_active", ever.green.displayentities.DisplayEntities.get());
+            // Remove the shared lock so other editors/graves/shulkers can open again
+            PersistentDataContainer pdc = player.getPersistentDataContainer();
+            if (EDITOR_TAG.equals(pdc.get(EDITOR_ACTIVE_KEY, PersistentDataType.STRING))) {
+                pdc.remove(EDITOR_ACTIVE_KEY);
+            }
+            player.removeMetadata("evergreen_editor_active", DisplayEntities.get());
 
             if (DisplayEntities.get().getConfig().loadBoolean("editor.actionbar_reminder", true))
                 player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new ComponentBuilder().create());
@@ -209,6 +274,7 @@ public class SelectionManager {
                 }
             }.runTaskTimer(DisplayEntities.get(), 2L, 2L);
         }
+        return true;
     }
 
     @Nullable
@@ -229,7 +295,10 @@ public class SelectionManager {
     }
 
     public static CopyPasteOption getCopyPasteOption(@NotNull Player player) {
-        pasteOptions.putIfAbsent(player, new CopyPasteOption());
-        return pasteOptions.get(player);
+        return pasteOptions.computeIfAbsent(player.getUniqueId(), k -> new CopyPasteOption());
+    }
+
+    public static void clearCopyPasteOption(@NotNull UUID uuid) {
+        pasteOptions.remove(uuid);
     }
 }

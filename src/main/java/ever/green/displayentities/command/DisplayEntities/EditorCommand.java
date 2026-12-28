@@ -20,9 +20,14 @@ public class EditorCommand extends SubCmd {
 
     @Override
     public void onCommand(CommandSender sender, String alias, String[] args) {
+        Player player = (Player) sender;
+        if (player.isDead()) {
+            player.sendMessage("§cYou cannot use the editor while dead.");
+            return;
+        }
         Editor target;
         if (args.length == 1) {
-            target = SelectionManager.isOneditor((Player) sender) ? null : Editor.POSITION;
+            target = SelectionManager.isOneditor(player) ? null : Editor.POSITION;
         } else {
             try {
                 target = Editor.valueOf(args[1].toUpperCase(Locale.ENGLISH));
@@ -31,7 +36,13 @@ public class EditorCommand extends SubCmd {
                 return;
             }
         }
-        SelectionManager.seteditor((Player) sender, target);
+        if (target != null && SelectionManager.isInOtherEditor(player)) {
+            player.sendMessage("§cYou must exit your current editor before opening another!");
+            return;
+        }
+        if (!SelectionManager.seteditor(player, target)) {
+            return;
+        }
         if (target == null)
             sendLanguageString("success-disabled", null, sender);
         else

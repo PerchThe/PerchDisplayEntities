@@ -59,8 +59,10 @@ public final class DisplayEntities extends APlugin {
     @Override
     public void disable() {
         ever.green.displayentities.command.DisplayEntities.Highlight.cleanupAll();
-        for (Player p : Bukkit.getOnlinePlayers())
+        for (Player p : Bukkit.getOnlinePlayers()) {
             SelectionManager.seteditor(p, null);
+            SelectionManager.clearStaleEditorLock(p);
+        }
         for (Player p : Bukkit.getOnlinePlayers())
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof Gui)
                 p.closeInventory();

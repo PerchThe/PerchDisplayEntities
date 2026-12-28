@@ -204,15 +204,18 @@ public class SelectMobGui implements PagedGui {
                                                 if (!(audience instanceof Player p)) return;
                                                 String raw = view.getText("de_name");
                                                 Bukkit.getScheduler().runTask(DisplayEntities.get(), () -> {
-                                                    if (displayTarget.isValid() && canEditHere(p, displayTarget.getLocation())) {
+                                                    if (!p.isOnline() || p.isDead()) return;
+                                                    if (displayTarget.isValid() && SelectionManager.isWithinEditRange(p, displayTarget) && canEditHere(p, displayTarget.getLocation())) {
                                                         String trimmed = raw == null ? "" : raw.trim();
                                                         String formatted = trimmed.isEmpty() ? null : UtilsString.fix(trimmed, null, true);
                                                         displayTarget.setCustomName(formatted);
                                                         displayTarget.setCustomNameVisible(false);
                                                         SoundUtil.playSoundUIClick(p);
                                                     }
-                                                    updateInventory();
-                                                    p.openInventory(inv);
+                                                    if (SelectionManager.isOneditor(p)) {
+                                                        updateInventory();
+                                                        p.openInventory(inv);
+                                                    }
                                                 });
                                             },
                                             ClickCallback.Options.builder().uses(1).build()
@@ -222,7 +225,11 @@ public class SelectMobGui implements PagedGui {
                                     .action(DialogAction.customClick(
                                             (view, audience) -> {
                                                 if (!(audience instanceof Player p)) return;
-                                                Bukkit.getScheduler().runTask(DisplayEntities.get(), () -> p.openInventory(inv));
+                                                Bukkit.getScheduler().runTask(DisplayEntities.get(), () -> {
+                                                    if (p.isOnline() && !p.isDead() && SelectionManager.isOneditor(p)) {
+                                                        p.openInventory(inv);
+                                                    }
+                                                });
                                             },
                                             ClickCallback.Options.builder().uses(1).build()
                                     ))

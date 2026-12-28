@@ -4,7 +4,7 @@ version: "26.6.2"
 author: [ emanon,KayaLambrex ]
 api-version: 1.19
 folia-supported: true
-softdepend: [ Vault,SuperVanish,PremiumVanish,PlaceHolderAPI,GriefPrevention,QuickShop-Hikari ]
+softdepend: [ Vault,SuperVanish,PremiumVanish,PlaceholderAPI,GriefPrevention,QuickShop-Hikari ]
 
 libraries:
   - net.kyori:adventure-api:4.16.0
@@ -27,22 +27,87 @@ commands:
     usage: /evergreendisplayentitiesreload
     aliases: [ displayentitiesreload ]
 permissions:
-  DisplayEntities.admin:
+  evergreendisplayentities.admin:
     default: op
     description: Gives full access to the plugin
     children:
+      evergreendisplayentities.evergreendisplayentitiesreload: true
+      evergreendisplayentities.evergreendisplayentitiesinfo: true
+      evergreendisplayentities.displayentities.*: true
+      evergreendisplayentities.bypass.*: true
+  evergreendisplayentities.displayentities.*:
+    default: op
+    description: Gives full access to /de subcommands
+    children:
+      evergreendisplayentities.displayentities.create: true
+      evergreendisplayentities.displayentities.delete: true
+      evergreendisplayentities.displayentities.deselect: true
+      evergreendisplayentities.displayentities.editor: true
+      evergreendisplayentities.displayentities.select: true
+      evergreendisplayentities.displayentities.settext: true
+      evergreendisplayentities.displayentities.setitem: true
+      evergreendisplayentities.displayentities.setblock: true
+      evergreendisplayentities.displayentities.rename: true
+      evergreendisplayentities.displayentities.highlight: true
+      evergreendisplayentities.displayentities.flip: true
+  evergreendisplayentities.displayentities.create:
+    default: op
+    description: Create new display entities
+  evergreendisplayentities.displayentities.delete:
+    default: op
+    description: Delete current selected display
+  evergreendisplayentities.displayentities.select:
+    default: op
+    description: Select nearest display
+  evergreendisplayentities.displayentities.deselect:
+    default: op
+    description: Deselect current selected display
+  evergreendisplayentities.displayentities.editor:
+    default: op
+    description: Open the editor mode
+  evergreendisplayentities.displayentities.settext:
+    default: op
+    description: Ability to change text of selected display text
+  evergreendisplayentities.displayentities.setitem:
+    default: op
+    description: Ability to change item of selected item display
+  evergreendisplayentities.displayentities.setblock:
+    default: op
+    description: Ability to change block of selected block display
+  evergreendisplayentities.displayentities.rename:
+    default: op
+    description: Ability to rename selected display entities
+  evergreendisplayentities.displayentities.highlight:
+    default: op
+    description: Ability to highlight nearby editable display entities
+  evergreendisplayentities.displayentities.flip:
+    default: op
+    description: Ability to mirror/flip display entities
+  evergreendisplayentities.evergreendisplayentitiesinfo:
+    default: op
+    description: Gives full access to command /evergreendisplayentitiesinfo
+  evergreendisplayentities.evergreendisplayentitiesreload:
+    default: op
+    description: Gives full access to command /evergreendisplayentitiesreload
+  DisplayEntities.admin:
+    default: op
+    description: Legacy alias for evergreendisplayentities.admin
+    children:
+      evergreendisplayentities.admin: true
       DisplayEntities.DisplayEntitiesreload: true
       DisplayEntities.DisplayEntitiesinfo: true
       DisplayEntities.bypass.*: true
   DisplayEntities.creativeuser:
     default: op
-    description: Gives full access to the plugin
+    description: Legacy alias granting all /de subcommands
     children:
       DisplayEntities.*: true
+      evergreendisplayentities.displayentities.*: true
   DisplayEntities.*:
     default: op
-    description: Gives full access to the plugin
+    description: Legacy alias granting all /de subcommands
     children:
+      evergreendisplayentities.displayentities.*: true
       DisplayEntities.create: true
       DisplayEntities.delete: true
       DisplayEntities.deselect: true
@@ -51,25 +116,33 @@ permissions:
       DisplayEntities.settext: true
   DisplayEntities.create:
     default: op
-    description: Create new display editors
+    children:
+      evergreendisplayentities.displayentities.create: true
   DisplayEntities.delete:
     default: op
-    description: Delect current selected display
+    children:
+      evergreendisplayentities.displayentities.delete: true
   DisplayEntities.select:
     default: op
-    description: Select nearest display
+    children:
+      evergreendisplayentities.displayentities.select: true
   DisplayEntities.deselect:
     default: op
-    description: Deselect current selected display
+    children:
+      evergreendisplayentities.displayentities.deselect: true
   DisplayEntities.editor:
     default: op
-    description: Open the editor mode
+    children:
+      evergreendisplayentities.displayentities.editor: true
   DisplayEntities.settext:
     default: op
-    description: Ability to change text of selected display text
+    children:
+      evergreendisplayentities.displayentities.settext: true
   DisplayEntities.DisplayEntitiesinfo:
     default: op
-    description: Gives full access to command /DisplayEntitiesinfo
+    children:
+      evergreendisplayentities.evergreendisplayentitiesinfo: true
   DisplayEntities.DisplayEntitiesreload:
     default: op
-    description: Gives full access to command /DisplayEntitiesreload
+    children:
+      evergreendisplayentities.evergreendisplayentitiesreload: true

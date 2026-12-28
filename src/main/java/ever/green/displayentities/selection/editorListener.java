@@ -25,6 +25,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -100,11 +101,42 @@ public class editorListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onCrossPluginCommand(PlayerCommandPreprocessEvent event) {
         if (SelectionManager.isOneditor(event.getPlayer())) {
-            String cmd = event.getMessage().split(" ")[0].toLowerCase();
-            // Block EntityEditor commands from being run while in DisplayEntities
-            if (cmd.equals("/ee") || cmd.equals("/entityeditor")) {
+            String msg = event.getMessage().trim().toLowerCase(Locale.ENGLISH);
+            if (!msg.startsWith("/")) return;
+            String rawBase = msg.substring(1).split("\\s+")[0];
+            String base = rawBase.contains(":") ? rawBase.substring(rawBase.indexOf(':') + 1) : rawBase;
+            // Block EntityEditor and ArtMap commands (including namespaced aliases) while in DisplayEntities
+            if (rawBase.startsWith("evergreenentityeditor:")
+                    || rawBase.startsWith("artmap:")
+                    || base.equals("ee")
+                    || base.equals("entityeditor")
+                    || base.equals("art")
+                    || base.equals("artmap")) {
                 event.setCancelled(true);
                 event.getPlayer().sendMessage("§cYou must exit the Display Editor (Slot 8) first!");
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        SelectionManager.clearStaleEditorLock(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        if (SelectionManager.isOneditor(player)) {
+            // Clear fake /de editor tools from drops and restore the player's real survival inventory
+            // BEFORE EvergreenGraves (HIGHEST) snapshots event.getDrops()
+            event.getDrops().clear();
+            SelectionManager.seteditor(player, null);
+            if (!event.getKeepInventory()) {
+                for (ItemStack item : player.getInventory().getContents()) {
+                    if (item != null && !item.getType().isAir()) {
+                        event.getDrops().add(item.clone());
+                    }
+                }
             }
         }
     }
@@ -119,7 +151,7 @@ public class editorListener implements Listener {
     public void event(PlayerTeleportEvent event) {
         if (!SelectionManager.isOneditor(event.getPlayer()))
             return;
-        if (event.getTo() == null || Objects.equals(event.getFrom().getWorld(), event.getTo().getWorld())) {
+        if (event.getTo() == null || !Objects.equals(event.getFrom().getWorld(), event.getTo().getWorld())) {
             SelectionManager.deselect(event.getPlayer());
         }
     }
@@ -305,6 +337,7 @@ public class editorListener implements Listener {
         lastPlayerInteraction.remove(uuid);
         shopSpamTrackers.remove(uuid);
         Editor.rightRotationMap.remove(uuid);
+        SelectionManager.clearCopyPasteOption(uuid);
     }
 
     @EventHandler
@@ -346,7 +379,7 @@ public class editorListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void blockQuickShopCommands(PlayerCommandPreprocessEvent event) {
         Player p = event.getPlayer();
         if (!SelectionManager.isOneditor(p)) return;
@@ -356,10 +389,11 @@ public class editorListener implements Listener {
         String[] parts = msg.substring(1).split("\\s+");
         if (parts.length < 2) return;
 
-        String base = parts[0];
+        String rawBase = parts[0];
+        String base = rawBase.contains(":") ? rawBase.substring(rawBase.indexOf(':') + 1) : rawBase;
         String sub  = parts[1];
 
-        boolean quickShopAlias = base.equals("chestshop") || base.equals("quickshop") || base.equals("cs");
+        boolean quickShopAlias = base.equals("qs") || base.equals("chestshop") || base.equals("quickshop") || base.equals("cs");
         if (quickShopAlias && (sub.equals("create") || sub.equals("buy") || sub.equals("sell"))) {
             event.setCancelled(true);
             if (shouldSendShopWarning(p)) {
@@ -369,8 +403,9 @@ public class editorListener implements Listener {
     }
 
     private boolean isShopContainer(Material m) {
-        if (m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL) return true;
-        return m.name().endsWith("_SHULKER_BOX");
+        if (m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL || m == Material.SHULKER_BOX) return true;
+        String name = m.name();
+        return name.endsWith("_SHULKER_BOX") || name.endsWith("COPPER_CHEST");
     }
 
     private void handleClick(PlayerInteractEvent event, Editor editor) {
@@ -507,6 +542,7 @@ public class editorListener implements Listener {
                                                         if (!(audience instanceof Player p)) return;
                                                         String raw = view.getText("copy_radius");
                                                         org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
+                                                            if (!p.isOnline() || p.isDead()) return;
                                                             int radius;
                                                             try {
                                                                 radius = Integer.parseInt(raw == null ? "" : raw.trim());
@@ -528,11 +564,11 @@ public class editorListener implements Listener {
                                                             if (!opt.copy(p, list, p.getLocation())) {
                                                                 p.sendMessage("§cNo editable display entities found within " + radius + " blocks (max 200).");
                                                                 SoundUtil.playSoundNo(p);
-                                                                editor.setup(p);
+                                                                if (SelectionManager.isOneditor(p)) editor.setup(p);
                                                                 return;
                                                             }
                                                             SoundUtil.playSoundUIClick(p);
-                                                            editor.setup(p);
+                                                            if (SelectionManager.isOneditor(p)) editor.setup(p);
                                                             Util.flashEntities(p, list);
                                                             p.sendMessage("§aCopied " + opt.getCopiedEntitiesSize() + " display entities within " + radius + " blocks.");
                                                         });
@@ -544,7 +580,11 @@ public class editorListener implements Listener {
                                             .action(DialogAction.customClick(
                                                     (view, audience) -> {
                                                         if (!(audience instanceof Player p)) return;
-                                                        org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> editor.setup(p));
+                                                        org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
+                                                            if (p.isOnline() && !p.isDead() && SelectionManager.isOneditor(p)) {
+                                                                editor.setup(p);
+                                                            }
+                                                        });
                                                     },
                                                     ClickCallback.Options.builder().uses(1).build()
                                             ))
@@ -665,10 +705,25 @@ public class editorListener implements Listener {
 
                                                                 // Run sync task to update the display entity and refresh the hotbar UI
                                                                 org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
+                                                                    if (!p.isOnline() || p.isDead()) return;
+                                                                    if (!display.isValid() || !SelectionManager.isWithinEditRange(p, display)) {
+                                                                        p.sendMessage("§cDisplay entity is no longer in range.");
+                                                                        SoundUtil.playSoundNo(p);
+                                                                        if (SelectionManager.isOneditor(p)) editor.setup(p);
+                                                                        return;
+                                                                    }
+                                                                    if (!canEditHere(p, display.getLocation())) {
+                                                                        p.sendMessage("§cYou are not trusted in this claim.");
+                                                                        SoundUtil.playSoundNo(p);
+                                                                        if (SelectionManager.isOneditor(p)) editor.setup(p);
+                                                                        return;
+                                                                    }
                                                                     display.setBackgroundColor(Color.fromARGB(color.getAlpha(), newColor.getRed(), newColor.getGreen(), newColor.getBlue()));
                                                                     SoundUtil.playSoundUIClick(p);
-                                                                    editor.setup(p);
-                                                                    sendActionBarFeedback(p, " §8| §aColor Updated!");
+                                                                    if (SelectionManager.isOneditor(p)) {
+                                                                        editor.setup(p);
+                                                                        sendActionBarFeedback(p, " §8| §aColor Updated!");
+                                                                    }
                                                                 });
                                                             },
                                                             ClickCallback.Options.builder().uses(1).build()
@@ -679,7 +734,9 @@ public class editorListener implements Listener {
                                                             (view, audience) -> {
                                                                 if (!(audience instanceof Player p)) return;
                                                                 org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
-                                                                    editor.setup(p);
+                                                                    if (p.isOnline() && !p.isDead() && SelectionManager.isOneditor(p)) {
+                                                                        editor.setup(p);
+                                                                    }
                                                                 });
                                                             },
                                                             ClickCallback.Options.builder().uses(1).build()
@@ -884,12 +941,18 @@ public class editorListener implements Listener {
     }
 
     private boolean clampTranslation(Vector3f t) {
-        float clampedX = clamp(t.x, -MAX_ORIGIN_OFFSET, MAX_ORIGIN_OFFSET);
-        float clampedY = clamp(t.y, -MAX_ORIGIN_OFFSET, MAX_ORIGIN_OFFSET);
-        float clampedZ = clamp(t.z, -MAX_ORIGIN_OFFSET, MAX_ORIGIN_OFFSET);
-        boolean clamped = (clampedX != t.x || clampedY != t.y || clampedZ != t.z);
-        t.set(clampedX, clampedY, clampedZ);
-        return clamped;
+        // Clamp Euclidean norm <= MAX_ORIGIN_OFFSET (10 blocks) so rotated vectors can never project 17.32 blocks
+        float length = t.length();
+        if (length > MAX_ORIGIN_OFFSET) {
+            t.mul(MAX_ORIGIN_OFFSET / length);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean canProjectTranslation(Player player, Display sel, Vector3f translation) {
+        Location projected = sel.getLocation().clone().add(translation.x, translation.y, translation.z);
+        return canEditHere(player, projected);
     }
 
     private void translationHandleClick(Player player, int slot, boolean isLeftClick, Set<Display> selections, boolean sneak, Editor mode) {
@@ -904,6 +967,11 @@ public class editorListener implements Listener {
                         Vector3f t = new Vector3f(transf.getTranslation());
                         t.add(move, 0, 0);
                         limited[0] = clampTranslation(t);
+                        if (!canProjectTranslation(player, sel, t)) {
+                            player.sendMessage("§cYou cannot translate a display into an untrusted claim.");
+                            SoundUtil.playSoundNo(player);
+                            return;
+                        }
                         sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
                     }, mode);
                     if (limited[0]) hitLimit = true;
@@ -915,6 +983,11 @@ public class editorListener implements Listener {
                         Vector3f t = new Vector3f(transf.getTranslation());
                         t.add(0, move, 0);
                         limited[0] = clampTranslation(t);
+                        if (!canProjectTranslation(player, sel, t)) {
+                            player.sendMessage("§cYou cannot translate a display into an untrusted claim.");
+                            SoundUtil.playSoundNo(player);
+                            return;
+                        }
                         sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
                     }, mode);
                     if (limited[0]) hitLimit = true;
@@ -926,6 +999,11 @@ public class editorListener implements Listener {
                         Vector3f t = new Vector3f(transf.getTranslation());
                         t.add(0, 0, move);
                         limited[0] = clampTranslation(t);
+                        if (!canProjectTranslation(player, sel, t)) {
+                            player.sendMessage("§cYou cannot translate a display into an untrusted claim.");
+                            SoundUtil.playSoundNo(player);
+                            return;
+                        }
                         sel.setTransformation(new Transformation(t, transf.getLeftRotation(), transf.getScale(), transf.getRightRotation()));
                     }, mode);
                     if (limited[0]) hitLimit = true;
@@ -944,9 +1022,7 @@ public class editorListener implements Listener {
                             (float) (pLoc.getZ() - sLoc.getZ())
                     );
                     Vector3f previewT = new Vector3f(sel.getTransformation().getTranslation()).sub(previewDiff);
-                    if (Math.abs(previewT.x) > MAX_ORIGIN_OFFSET
-                            || Math.abs(previewT.y) > MAX_ORIGIN_OFFSET
-                            || Math.abs(previewT.z) > MAX_ORIGIN_OFFSET) {
+                    if (previewT.length() > MAX_ORIGIN_OFFSET) {
                         player.sendMessage("§cCannot move origin more than " + (int) MAX_ORIGIN_OFFSET + " blocks away from the display entity.");
                         SoundUtil.playSoundNo(player);
                         continue;
@@ -971,7 +1047,7 @@ public class editorListener implements Listener {
             }
         }
         if (hitLimit) {
-            player.sendMessage("§cOrigin offset is limited to " + (int) MAX_ORIGIN_OFFSET + " blocks per axis.");
+            player.sendMessage("§cOrigin offset is limited to " + (int) MAX_ORIGIN_OFFSET + " blocks from the origin.");
             SoundUtil.playSoundNo(player);
         }
     }
@@ -1027,11 +1103,19 @@ public class editorListener implements Listener {
                         Quaternionf deltaRot = new Quaternionf().rotationX(rotationDegrees);
                         Quaternionf rRot = transf.getRightRotation();
                         rRot.set(rRot.mul(deltaRot));
-                        sel.setTransformation(new Transformation(transf.getTranslation(), transf.getLeftRotation(), transf.getScale(), rRot));
+                        Vector3f trans = new Vector3f(transf.getTranslation());
+                        clampTranslation(trans);
+                        sel.setTransformation(new Transformation(trans, transf.getLeftRotation(), transf.getScale(), rRot));
                     } else {
                         Quaternionf deltaRot = new Quaternionf().rotationX(rotationDegrees);
-                        Vector3f trans = transf.getTranslation();
+                        Vector3f trans = new Vector3f(transf.getTranslation());
                         trans.rotate(deltaRot);
+                        clampTranslation(trans);
+                        if (!canProjectTranslation(player, sel, trans)) {
+                            player.sendMessage("§cYou cannot rotate a display into an untrusted claim.");
+                            SoundUtil.playSoundNo(player);
+                            return;
+                        }
                         Quaternionf lRot = transf.getLeftRotation();
                         lRot.set(deltaRot.mul(lRot));
                         sel.setTransformation(new Transformation(trans, lRot, transf.getScale(), transf.getRightRotation()));
@@ -1043,11 +1127,19 @@ public class editorListener implements Listener {
                         Quaternionf deltaRot = new Quaternionf().rotationY(rotationDegrees);
                         Quaternionf rRot = transf.getRightRotation();
                         rRot.set(rRot.mul(deltaRot));
-                        sel.setTransformation(new Transformation(transf.getTranslation(), transf.getLeftRotation(), transf.getScale(), rRot));
+                        Vector3f trans = new Vector3f(transf.getTranslation());
+                        clampTranslation(trans);
+                        sel.setTransformation(new Transformation(trans, transf.getLeftRotation(), transf.getScale(), rRot));
                     } else {
                         Quaternionf deltaRot = new Quaternionf().rotationY(rotationDegrees);
-                        Vector3f trans = transf.getTranslation();
+                        Vector3f trans = new Vector3f(transf.getTranslation());
                         trans.rotate(deltaRot);
+                        clampTranslation(trans);
+                        if (!canProjectTranslation(player, sel, trans)) {
+                            player.sendMessage("§cYou cannot rotate a display into an untrusted claim.");
+                            SoundUtil.playSoundNo(player);
+                            return;
+                        }
                         Quaternionf lRot = transf.getLeftRotation();
                         lRot.set(deltaRot.mul(lRot));
                         sel.setTransformation(new Transformation(trans, lRot, transf.getScale(), transf.getRightRotation()));
@@ -1059,11 +1151,19 @@ public class editorListener implements Listener {
                         Quaternionf deltaRot = new Quaternionf().rotationZ(rotationDegrees);
                         Quaternionf rRot = transf.getRightRotation();
                         rRot.set(rRot.mul(deltaRot));
-                        sel.setTransformation(new Transformation(transf.getTranslation(), transf.getLeftRotation(), transf.getScale(), rRot));
+                        Vector3f trans = new Vector3f(transf.getTranslation());
+                        clampTranslation(trans);
+                        sel.setTransformation(new Transformation(trans, transf.getLeftRotation(), transf.getScale(), rRot));
                     } else {
                         Quaternionf deltaRot = new Quaternionf().rotationZ(rotationDegrees);
-                        Vector3f trans = transf.getTranslation();
+                        Vector3f trans = new Vector3f(transf.getTranslation());
                         trans.rotate(deltaRot);
+                        clampTranslation(trans);
+                        if (!canProjectTranslation(player, sel, trans)) {
+                            player.sendMessage("§cYou cannot rotate a display into an untrusted claim.");
+                            SoundUtil.playSoundNo(player);
+                            return;
+                        }
                         Quaternionf lRot = transf.getLeftRotation();
                         lRot.set(deltaRot.mul(lRot));
                         sel.setTransformation(new Transformation(trans, lRot, transf.getScale(), transf.getRightRotation()));
@@ -1109,19 +1209,22 @@ public class editorListener implements Listener {
                                                 if (!(audience instanceof Player p)) return;
                                                 String raw = view.getText("de_name");
                                                 org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
+                                                    if (!p.isOnline() || p.isDead()) return;
                                                     String trimmed = raw == null ? "" : raw.trim();
                                                     String formatted = trimmed.isEmpty() ? null : ever.green.displayentities.UtilsString.fix(trimmed, null, true);
                                                     int updated = 0;
                                                     for (Display d : targets) {
-                                                        if (d != null && d.isValid() && canEditHere(p, d.getLocation())) {
+                                                        if (d != null && d.isValid() && SelectionManager.isWithinEditRange(p, d) && canEditHere(p, d.getLocation())) {
                                                             d.setCustomName(formatted);
                                                             d.setCustomNameVisible(false);
                                                             updated++;
                                                         }
                                                     }
                                                     SoundUtil.playSoundUIClick(p);
-                                                    mode.setup(p);
-                                                    sendActionBarFeedback(p, formatted == null ? " §8| §aName Cleared (" + updated + ")" : " §8| §aRenamed (" + updated + ")");
+                                                    if (SelectionManager.isOneditor(p)) {
+                                                        mode.setup(p);
+                                                        sendActionBarFeedback(p, formatted == null ? " §8| §aName Cleared (" + updated + ")" : " §8| §aRenamed (" + updated + ")");
+                                                    }
                                                 });
                                             },
                                             ClickCallback.Options.builder().uses(1).build()
@@ -1131,7 +1234,11 @@ public class editorListener implements Listener {
                                     .action(DialogAction.customClick(
                                             (view, audience) -> {
                                                 if (!(audience instanceof Player p)) return;
-                                                org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> mode.setup(p));
+                                                org.bukkit.Bukkit.getScheduler().runTask(ever.green.displayentities.DisplayEntities.get(), () -> {
+                                                    if (p.isOnline() && !p.isDead() && SelectionManager.isOneditor(p)) {
+                                                        mode.setup(p);
+                                                    }
+                                                });
                                             },
                                             ClickCallback.Options.builder().uses(1).build()
                                     ))
@@ -1183,6 +1290,8 @@ public class editorListener implements Listener {
     }
 
     private void edit(Display selection, Player player, Runnable consumer, Editor mode, boolean bypassDistanceCheck, boolean reloadBar) {
+        if (selection == null || !selection.isValid()) return;
+        if (!selection.getWorld().equals(player.getWorld())) return;
         if (!bypassDistanceCheck && selection.getLocation().distanceSquared(player.getLocation()) > C.MAX_EDIT_RADIUS_SQUARED) {
             return;
         }
@@ -1192,7 +1301,7 @@ public class editorListener implements Listener {
         }
         consumer.run();
         SoundUtil.playSoundUIClick(player);
-        if (reloadBar) {
+        if (reloadBar && SelectionManager.isOneditor(player)) {
             mode.setup(player);
             sendActionBarFeedback(player);
         }

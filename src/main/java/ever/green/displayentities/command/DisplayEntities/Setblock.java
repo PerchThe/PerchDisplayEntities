@@ -26,13 +26,22 @@ public class Setblock extends SubCmd {
 
     @Override
     public void onCommand(CommandSender sender, String alias, String[] args) {
-        Display sel = SelectionManager.getSelection((Player) sender);
+        Player player = (Player) sender;
+        Display sel = SelectionManager.getSelection(player);
         if (sel == null) {
             sendLanguageString("none-selected", null, sender);
             return;
         }
         if (!(sel instanceof BlockDisplay)) {
             sendLanguageString("wrong-type", null, sender);
+            return;
+        }
+        if (!SelectionManager.isWithinEditRange(player, sel)) {
+            player.sendMessage("§cSelected display is too far away or in another world.");
+            return;
+        }
+        if (!SelectionManager.canEditHere(player, sel.getLocation())) {
+            player.sendMessage("§cYou need to be trusted to use this command here.");
             return;
         }
         BlockData data;
