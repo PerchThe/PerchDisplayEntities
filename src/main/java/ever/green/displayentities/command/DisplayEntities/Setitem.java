@@ -4,6 +4,7 @@ import ever.green.displayentities.Util;
 import ever.green.displayentities.command.AbstractCommand;
 import ever.green.displayentities.command.SubCmd;
 import ever.green.displayentities.gui.SelectItemGui;
+import ever.green.displayentities.selection.EditHistoryManager;
 import ever.green.displayentities.selection.SelectionManager;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -20,6 +21,7 @@ import java.util.Locale;
 public class Setitem extends SubCmd {
     public Setitem(@NotNull AbstractCommand cmd) {
         super("setitem", cmd, true, false);
+        addAliases("item", "si");
     }
 
     @Override
@@ -51,7 +53,7 @@ public class Setitem extends SubCmd {
                     return;
                 }
                 ItemStack item = new ItemStack(mat);
-                ((ItemDisplay) sel).setItemStack(item);
+                EditHistoryManager.recordModify(player, "Set Item", List.of(sel), () -> ((ItemDisplay) sel).setItemStack(item));
                 sendLanguageString("success", null, sender);
             } catch (Exception e) {
                 sendLanguageString("not-existing-material", null, sender, "%material%", args[1]);

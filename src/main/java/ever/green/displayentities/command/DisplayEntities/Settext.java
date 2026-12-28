@@ -1,9 +1,9 @@
 package ever.green.displayentities.command.DisplayEntities;
 
-import ever.green.displayentities.UtilsString;
 import ever.green.displayentities.command.AbstractCommand;
 import ever.green.displayentities.command.SubCmd;
 import ever.green.displayentities.selection.SelectionManager;
+import ever.green.displayentities.selection.TextDisplayHelper;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
@@ -17,6 +17,7 @@ import java.util.List;
 public class Settext extends SubCmd {
     public Settext(@NotNull AbstractCommand cmd) {
         super("settext", cmd, true, false);
+        addAliases("text", "st");
     }
 
     @Override
@@ -43,7 +44,7 @@ public class Settext extends SubCmd {
         if (args.length > 1) {
             text = String.join(" ", Arrays.asList(args).subList(1, args.length));
         }
-        ((TextDisplay) sel).text(UtilsString.toDisplayComponent(text));
+        TextDisplayHelper.setText(player, (TextDisplay) sel, text, true);
         sendLanguageString("success", null, sender);
     }
 

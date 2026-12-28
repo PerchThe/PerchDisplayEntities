@@ -17,6 +17,7 @@ import java.util.*;
 public class Select extends SubCmd {
     public Select(@NotNull AbstractCommand cmd) {
         super("select", cmd, true, false);
+        addAliases("s", "sel");
     }
 
     @Override
@@ -34,6 +35,16 @@ public class Select extends SubCmd {
 
         if (args.length > 1) {
             String arg = args[1];
+            if (arg.equalsIgnoreCase("gui") || arg.equalsIgnoreCase("list") || arg.equalsIgnoreCase("pick")) {
+                double guiRadius = 10.0;
+                if (args.length > 2) {
+                    try {
+                        guiRadius = Math.max(1.0, Math.min(20.0, Double.parseDouble(args[2])));
+                    } catch (NumberFormatException ignored) {}
+                }
+                ListDisplays.openPicker(player, guiRadius);
+                return;
+            }
             // Try radius
             try {
                 radius = Double.parseDouble(arg);
@@ -143,7 +154,7 @@ public class Select extends SubCmd {
             Collection<Entity> entities = p.getWorld().getNearbyEntities(p.getLocation(), 5, 8, 5,
                     (entity -> entity instanceof Display && !entity.getScoreboardTags().contains("gp_vis")));
             List<String> completions = Util.complete(args[1], entities, entity -> entity.getUniqueId().toString(), entity -> true);
-            completions.addAll(List.of("5", "10"));
+            completions.addAll(Util.complete(args[1], "gui", "5", "10"));
             return completions;
         }
         return Collections.emptyList();

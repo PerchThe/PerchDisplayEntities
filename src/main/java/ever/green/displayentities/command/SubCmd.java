@@ -29,6 +29,7 @@ public abstract class SubCmd {
     private final boolean checkNonNullItem;
     private final AbstractCommand cmd;
     private String name;
+    private final List<String> aliases = new ArrayList<>();
 
     public SubCmd(@NotNull String id, @NotNull AbstractCommand cmd, boolean playerOnly, boolean checkNonNullItem) {
         if (id.equals("") || id.contains(" "))
@@ -120,6 +121,21 @@ public abstract class SubCmd {
 
     protected List<String> getConfigStringList(String path, String... holders) {
         return config.loadMultiMessage(this.PATH + path, new ArrayList<>(), null, true, holders);
+    }
+
+    protected void addAliases(String... newAliases) {
+        for (String a : newAliases) {
+            if (a != null && !a.isBlank()) {
+                String lower = a.toLowerCase(Locale.ENGLISH);
+                if (!aliases.contains(lower)) {
+                    aliases.add(lower);
+                }
+            }
+        }
+    }
+
+    public List<String> getAliases() {
+        return this.aliases;
     }
 
     public String getName() {

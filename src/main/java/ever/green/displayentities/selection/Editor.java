@@ -247,7 +247,17 @@ public enum Editor {
                     inv.setItem(5, setDesc(craftItem(Material.STRING), player,
                             "editor.entity_specific.text_line_width", "%value%", String.valueOf(textDisplay.getLineWidth())));
 
-                    inv.setItem(6, null);
+                    ItemStack editTextBtn = craftItem(Material.WRITABLE_BOOK);
+                    ItemMeta editTextMeta = editTextBtn.getItemMeta();
+                    if (editTextMeta != null) {
+                        editTextMeta.setDisplayName(ever.green.displayentities.UtilsString.fix("&#48ab76Edit Text", null, true));
+                        editTextMeta.setLore(List.of(
+                                ever.green.displayentities.UtilsString.fix("&8» &fLeft Click &8• &#7db597Open multiline popup editor", null, true),
+                                ever.green.displayentities.UtilsString.fix("&8» &fRight Click &8• &#7db597Open line-by-line chat editor", null, true)
+                        ));
+                        editTextBtn.setItemMeta(editTextMeta);
+                    }
+                    inv.setItem(6, editTextBtn);
                 } else if (display instanceof BlockDisplay) {
                     BlockData data = ((BlockDisplay) display).getBlock();
                     List<BlockDataInteractor> datas = BlockDataUtil.getBlockDataValues(data);
@@ -302,7 +312,29 @@ public enum Editor {
                             "%radius%", String.valueOf(option.getCopyRadius())));
                     inv.setItem(3, setDesc(craftItem(Material.WATER_BUCKET, option.getCopiedEntitiesSize()), player, "editor.copy_paste.paste",
                             "%value%", String.valueOf(option.getCopiedEntitiesSize())));
-                    inv.setItem(4, setDesc(craftItem(Material.LAVA_BUCKET, option.getAvailableUndo()), player, "editor.copy_paste.undo"));
+                    int undoCount = EditHistoryManager.getUndoCount(player);
+                    int redoCount = EditHistoryManager.getRedoCount(player);
+                    ItemStack historyBtn = craftItem(Material.RECOVERY_COMPASS, Math.max(1, undoCount));
+                    ItemMeta historyMeta = historyBtn.getItemMeta();
+                    if (historyMeta != null) {
+                        String title = redoCount > 0
+                                ? "&#48ab76Undo / Redo &f(" + undoCount + " back | " + redoCount + " ahead)"
+                                : "&#48ab76Undo / Redo &f(" + undoCount + " back)";
+                        historyMeta.setDisplayName(ever.green.displayentities.UtilsString.fix(title, null, true));
+                        List<String> lore = new java.util.ArrayList<>();
+                        lore.add(ever.green.displayentities.UtilsString.fix(
+                                undoCount > 0
+                                        ? "&8» &fLeft Click &8• &#7db597Go Back (Undo) &7(" + undoCount + ")"
+                                        : "&8» &7Left Click • Go Back (none)", null, true));
+                        if (redoCount > 0) {
+                            lore.add(ever.green.displayentities.UtilsString.fix(
+                                    "&8» &fRight Click &8• &#7db597Go Ahead (Redo) &7(" + redoCount + ")", null, true));
+                            historyMeta.setEnchantmentGlintOverride(true);
+                        }
+                        historyMeta.setLore(lore);
+                        historyBtn.setItemMeta(historyMeta);
+                    }
+                    inv.setItem(4, historyBtn);
                     inv.setItem(5, setDesc(craftItem(Material.CLOCK, option.getYRotation() / 10), player, "editor.copy_paste.paste_rotate",
                             "%value%", String.valueOf(option.getYRotation())));
 

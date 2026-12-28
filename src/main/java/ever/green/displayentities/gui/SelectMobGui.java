@@ -3,6 +3,7 @@ package ever.green.displayentities.gui;
 import ever.green.displayentities.DisplayEntities;
 import ever.green.displayentities.SoundUtil;
 import ever.green.displayentities.UtilsString;
+import ever.green.displayentities.selection.EditHistoryManager;
 import ever.green.displayentities.selection.SelectionManager;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -208,8 +209,10 @@ public class SelectMobGui implements PagedGui {
                                                     if (displayTarget.isValid() && SelectionManager.isWithinEditRange(p, displayTarget) && canEditHere(p, displayTarget.getLocation())) {
                                                         String trimmed = raw == null ? "" : raw.trim();
                                                         String formatted = trimmed.isEmpty() ? null : UtilsString.fix(trimmed, null, true);
-                                                        displayTarget.setCustomName(formatted);
-                                                        displayTarget.setCustomNameVisible(false);
+                                                        EditHistoryManager.recordModify(p, formatted == null ? "Clear Name" : "Rename", List.of(displayTarget), () -> {
+                                                            displayTarget.setCustomName(formatted);
+                                                            displayTarget.setCustomNameVisible(false);
+                                                        });
                                                         SoundUtil.playSoundUIClick(p);
                                                     }
                                                     if (SelectionManager.isOneditor(p)) {

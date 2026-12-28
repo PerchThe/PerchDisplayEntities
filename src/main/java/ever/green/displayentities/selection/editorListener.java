@@ -334,6 +334,7 @@ public class editorListener implements Listener {
             SelectionManager.seteditor(event.getPlayer(), null);
 
         // Clean up caches to prevent memory leaks
+        EditHistoryManager.clearPlayer(uuid);
         lastPlayerInteraction.remove(uuid);
         shopSpamTrackers.remove(uuid);
         Editor.rightRotationMap.remove(uuid);
@@ -445,14 +446,57 @@ public class editorListener implements Listener {
             selectNearest(event.getPlayer(), slot, isLeftClick, sel, sneak);
             return;
         }
+        Player clickPlayer = event.getPlayer();
         switch (editor) {
-            case POSITION -> positionHandleClick(event.getPlayer(), slot, isLeftClick, selections, sneak, editor);
-            case ROTATION -> rotationHandleClick(event.getPlayer(), slot, isLeftClick, selections, sneak, editor);
-            case TRANSLATION -> translationHandleClick(event.getPlayer(), slot, isLeftClick, selections, sneak, editor);
-            case SCALE -> scaleHandleClick(event.getPlayer(), slot, isLeftClick, selections, sneak, editor);
-            case SHADOW -> shadowHandleClick(event.getPlayer(), slot, isLeftClick, selections, sneak, editor);
-            case ENTITY_SPECIFIC -> entitySpecificHandleClick(event.getPlayer(), slot, isLeftClick, selections, sneak, editor);
-            case COPY_PASTE -> copyPasteHandleClick(event.getPlayer(), slot, isLeftClick, sel, sneak, editor);
+            case POSITION -> {
+                EditHistoryManager.beginBatch(clickPlayer, "Move Position");
+                try {
+                    positionHandleClick(clickPlayer, slot, isLeftClick, selections, sneak, editor);
+                } finally {
+                    EditHistoryManager.commitBatch(clickPlayer);
+                }
+            }
+            case ROTATION -> {
+                EditHistoryManager.beginBatch(clickPlayer, "Rotate");
+                try {
+                    rotationHandleClick(clickPlayer, slot, isLeftClick, selections, sneak, editor);
+                } finally {
+                    EditHistoryManager.commitBatch(clickPlayer);
+                }
+            }
+            case TRANSLATION -> {
+                EditHistoryManager.beginBatch(clickPlayer, "Translate Origin");
+                try {
+                    translationHandleClick(clickPlayer, slot, isLeftClick, selections, sneak, editor);
+                } finally {
+                    EditHistoryManager.commitBatch(clickPlayer);
+                }
+            }
+            case SCALE -> {
+                EditHistoryManager.beginBatch(clickPlayer, "Scale");
+                try {
+                    scaleHandleClick(clickPlayer, slot, isLeftClick, selections, sneak, editor);
+                } finally {
+                    EditHistoryManager.commitBatch(clickPlayer);
+                }
+            }
+            case SHADOW -> {
+                EditHistoryManager.beginBatch(clickPlayer, "Lighting / Shadow");
+                try {
+                    shadowHandleClick(clickPlayer, slot, isLeftClick, selections, sneak, editor);
+                } finally {
+                    EditHistoryManager.commitBatch(clickPlayer);
+                }
+            }
+            case ENTITY_SPECIFIC -> {
+                EditHistoryManager.beginBatch(clickPlayer, "Edit Display");
+                try {
+                    entitySpecificHandleClick(clickPlayer, slot, isLeftClick, selections, sneak, editor);
+                } finally {
+                    EditHistoryManager.commitBatch(clickPlayer);
+                }
+            }
+            case COPY_PASTE -> copyPasteHandleClick(clickPlayer, slot, isLeftClick, sel, sneak, editor);
         }
     }
 
@@ -604,17 +648,28 @@ public class editorListener implements Listener {
                     SoundUtil.playSoundNo(player);
                     return;
                 }
+                List<Entity> pasted = option.getLastPasted();
+                EditHistoryManager.recordCreate(player, "Paste", pasted);
                 SoundUtil.playSoundUIClick(player);
                 editor.setup(player);
-                Util.flashEntities(player, option.getLastPasted());
+                Util.flashEntities(player, pasted);
             }
             case 4 -> {
-                if (!option.undoPaste()) {
-                    SoundUtil.playSoundNo(player);
-                    return;
+                if (isLeftClick) {
+                    if (EditHistoryManager.getUndoCount(player) == 0) {
+                        player.sendMessage("§cNothing to undo.");
+                        SoundUtil.playSoundNo(player);
+                        return;
+                    }
+                    EditHistoryManager.undo(player);
+                } else {
+                    if (EditHistoryManager.getRedoCount(player) == 0) {
+                        player.sendMessage("§cNothing to redo.");
+                        SoundUtil.playSoundNo(player);
+                        return;
+                    }
+                    EditHistoryManager.redo(player);
                 }
-                SoundUtil.playSoundUIClick(player);
-                editor.setup(player);
             }
             case 5 -> {
                 option.addYRotation((isLeftClick ? -1 : 1) * (sneak ? 5 : 90));
@@ -718,7 +773,8 @@ public class editorListener implements Listener {
                                                                         if (SelectionManager.isOneditor(p)) editor.setup(p);
                                                                         return;
                                                                     }
-                                                                    display.setBackgroundColor(Color.fromARGB(color.getAlpha(), newColor.getRed(), newColor.getGreen(), newColor.getBlue()));
+                                                                    EditHistoryManager.recordModify(p, "Background Color", List.of(display), () ->
+                                                                            display.setBackgroundColor(Color.fromARGB(color.getAlpha(), newColor.getRed(), newColor.getGreen(), newColor.getBlue())));
                                                                     SoundUtil.playSoundUIClick(p);
                                                                     if (SelectionManager.isOneditor(p)) {
                                                                         editor.setup(p);
@@ -777,6 +833,20 @@ public class editorListener implements Listener {
                         int currentWidth = display.getLineWidth();
                         int adjustment = (isLeftClick ? -10 : 10) * (sneak ? 5 : 1);
                         edit(display, player, () -> display.setLineWidth(Math.max(1, currentWidth + adjustment)), editor);
+                    }
+                    case 6 -> {
+                        if (!SelectionManager.isWithinEditRange(player, display) || !canEditHere(player, display.getLocation())) {
+                            player.sendMessage("§cYou are not trusted in this claim.");
+                            SoundUtil.playSoundNo(player);
+                            return;
+                        }
+                        if (isLeftClick) {
+                            TextDisplayHelper.openEditDialog(player, display, editor);
+                        } else {
+                            TextDisplayHelper.sendInteractiveLines(player, display);
+                            SoundUtil.playSoundUIClick(player);
+                        }
+                        return;
                     }
                 }
                 continue;
@@ -1212,13 +1282,20 @@ public class editorListener implements Listener {
                                                     if (!p.isOnline() || p.isDead()) return;
                                                     String trimmed = raw == null ? "" : raw.trim();
                                                     String formatted = trimmed.isEmpty() ? null : ever.green.displayentities.UtilsString.fix(trimmed, null, true);
-                                                    int updated = 0;
+                                                    List<Display> editable = new ArrayList<>();
                                                     for (Display d : targets) {
                                                         if (d != null && d.isValid() && SelectionManager.isWithinEditRange(p, d) && canEditHere(p, d.getLocation())) {
-                                                            d.setCustomName(formatted);
-                                                            d.setCustomNameVisible(false);
-                                                            updated++;
+                                                            editable.add(d);
                                                         }
+                                                    }
+                                                    int updated = editable.size();
+                                                    if (updated > 0) {
+                                                        EditHistoryManager.recordModify(p, formatted == null ? "Clear Name" : "Rename", editable, () -> {
+                                                            for (Display d : editable) {
+                                                                d.setCustomName(formatted);
+                                                                d.setCustomNameVisible(false);
+                                                            }
+                                                        });
                                                     }
                                                     SoundUtil.playSoundUIClick(p);
                                                     if (SelectionManager.isOneditor(p)) {
@@ -1299,6 +1376,7 @@ public class editorListener implements Listener {
             player.sendMessage("§cYou are not trusted in this claim.");
             return;
         }
+        EditHistoryManager.captureBeforeIfBatching(player, selection);
         consumer.run();
         SoundUtil.playSoundUIClick(player);
         if (reloadBar && SelectionManager.isOneditor(player)) {

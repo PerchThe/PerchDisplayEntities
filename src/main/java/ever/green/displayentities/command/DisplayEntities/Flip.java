@@ -5,6 +5,7 @@ import ever.green.displayentities.Util;
 import ever.green.displayentities.command.AbstractCommand;
 import ever.green.displayentities.command.SubCmd;
 import ever.green.displayentities.selection.CopyPasteOption;
+import ever.green.displayentities.selection.EditHistoryManager;
 import ever.green.displayentities.selection.Editor;
 import ever.green.displayentities.selection.SelectionManager;
 import me.ryanhamshire.GriefPrevention.Claim;
@@ -33,6 +34,7 @@ public class Flip extends SubCmd {
 
     public Flip(@NotNull AbstractCommand cmd) {
         super("flip", cmd, true, false);
+        addAliases("mirror");
     }
 
     @Override
@@ -108,7 +110,8 @@ public class Flip extends SubCmd {
         double cx = sumX / valid.size();
         double cz = sumZ / valid.size();
 
-        int mirrored = 0;
+        List<Display> allowed = new ArrayList<>();
+        List<Location> targets = new ArrayList<>();
         for (Display d : valid) {
             Location loc = d.getLocation().clone();
             if (mirrorX) {
@@ -119,12 +122,19 @@ public class Flip extends SubCmd {
                 loc.setYaw(180f - loc.getYaw());
             }
             if (!canEditHere(player, loc)) continue;
-
-            applyMirrorTransform(d, mirrorX);
-            d.teleport(loc);
-            mirrored++;
+            allowed.add(d);
+            targets.add(loc);
         }
-        return mirrored;
+        if (allowed.isEmpty()) return 0;
+
+        EditHistoryManager.recordModify(player, "Mirror (" + (mirrorX ? "X" : "Z") + ")", allowed, () -> {
+            for (int i = 0; i < allowed.size(); i++) {
+                Display d = allowed.get(i);
+                applyMirrorTransform(d, mirrorX);
+                d.teleport(targets.get(i));
+            }
+        });
+        return allowed.size();
     }
 
     public static void applyMirrorTransform(Display d, boolean mirrorX) {

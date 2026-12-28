@@ -3,6 +3,7 @@ package ever.green.displayentities.command.DisplayEntities;
 import ever.green.displayentities.UtilsString;
 import ever.green.displayentities.command.AbstractCommand;
 import ever.green.displayentities.command.SubCmd;
+import ever.green.displayentities.selection.EditHistoryManager;
 import ever.green.displayentities.selection.Editor;
 import ever.green.displayentities.selection.SelectionManager;
 import me.ryanhamshire.GriefPrevention.Claim;
@@ -22,6 +23,7 @@ import java.util.Set;
 public class Rename extends SubCmd {
     public Rename(@NotNull AbstractCommand cmd) {
         super("rename", cmd, true, false);
+        addAliases("rn");
     }
 
     @Override
@@ -42,19 +44,25 @@ public class Rename extends SubCmd {
             }
         }
 
-        int updated = 0;
+        List<Display> editable = new java.util.ArrayList<>();
         for (Display d : selections) {
             if (d != null && d.isValid() && canEditHere(player, d.getLocation())) {
-                d.setCustomName(formatted);
-                d.setCustomNameVisible(false);
-                updated++;
+                editable.add(d);
             }
         }
 
-        if (updated == 0) {
+        if (editable.isEmpty()) {
             player.sendMessage("§cYou are not trusted in this claim.");
             return;
         }
+
+        final String finalFormatted = formatted;
+        EditHistoryManager.recordModify(player, finalFormatted == null ? "Clear Name" : "Rename", editable, () -> {
+            for (Display d : editable) {
+                d.setCustomName(finalFormatted);
+                d.setCustomNameVisible(false);
+            }
+        });
 
         Editor mode = SelectionManager.geteditor(player);
         if (mode != null) {

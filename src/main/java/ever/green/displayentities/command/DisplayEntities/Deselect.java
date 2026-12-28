@@ -13,6 +13,7 @@ import java.util.List;
 public class Deselect extends SubCmd {
     public Deselect(@NotNull AbstractCommand cmd) {
         super("deselect", cmd, true, false);
+        addAliases("d", "desel");
     }
 
     @Override

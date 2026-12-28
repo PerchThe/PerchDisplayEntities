@@ -3,6 +3,7 @@ package ever.green.displayentities.command.DisplayEntities;
 import ever.green.displayentities.Util;
 import ever.green.displayentities.command.AbstractCommand;
 import ever.green.displayentities.command.SubCmd;
+import ever.green.displayentities.selection.EditHistoryManager;
 import ever.green.displayentities.selection.SelectionManager;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
@@ -22,6 +23,7 @@ import java.util.Locale;
 public class Setblock extends SubCmd {
     public Setblock(@NotNull AbstractCommand cmd) {
         super("setblock", cmd, true, false);
+        addAliases("block", "sb");
     }
 
     @Override
@@ -64,7 +66,8 @@ public class Setblock extends SubCmd {
             else
                 data = Bukkit.createBlockData(Material.AIR);
         }
-        ((BlockDisplay) sel).setBlock(data);
+        final BlockData finalData = data;
+        EditHistoryManager.recordModify(player, "Set Block", List.of(sel), () -> ((BlockDisplay) sel).setBlock(finalData));
         sendLanguageString("success", null, sender);
     }
 

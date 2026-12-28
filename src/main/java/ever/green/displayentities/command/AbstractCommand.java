@@ -149,15 +149,34 @@ public abstract class AbstractCommand implements TabExecutor {
             if (subCmd.getName().equalsIgnoreCase(cmd))
                 return subCmd;
         }
+        for (SubCmd subCmd : cmds) {
+            for (String alias : subCmd.getAliases()) {
+                if (alias.equalsIgnoreCase(cmd))
+                    return subCmd;
+            }
+        }
         return null;
     }
 
     public void completeCmd(List<String> l, String prefix, CommandSender sender) {
         final String text = prefix.toLowerCase(Locale.ENGLISH);
-        cmds.forEach((cmd) -> {
-            if (cmd.getName().startsWith(text) && sender.hasPermission(cmd.getPermission()))
+        // 1. Always list full canonical command names first
+        for (SubCmd cmd : cmds) {
+            if (cmd.getName().startsWith(text) && sender.hasPermission(cmd.getPermission())) {
                 l.add(cmd.getName());
-        });
+            }
+        }
+        // 2. Only suggest short aliases once the player starts typing, and ALWAYS after canonical names
+        if (!text.isEmpty()) {
+            for (SubCmd cmd : cmds) {
+                if (!sender.hasPermission(cmd.getPermission())) continue;
+                for (String alias : cmd.getAliases()) {
+                    if (alias.startsWith(text) && !l.contains(alias)) {
+                        l.add(alias);
+                    }
+                }
+            }
+        }
     }
 
     protected String getLanguageString(String path, String def, CommandSender sender, String... holders) {

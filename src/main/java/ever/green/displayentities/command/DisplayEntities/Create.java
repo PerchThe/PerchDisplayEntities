@@ -5,8 +5,10 @@ import ever.green.displayentities.Util;
 import ever.green.displayentities.UtilsString;
 import ever.green.displayentities.command.AbstractCommand;
 import ever.green.displayentities.command.SubCmd;
+import ever.green.displayentities.selection.EditHistoryManager;
 import ever.green.displayentities.selection.Editor;
 import ever.green.displayentities.selection.SelectionManager;
+import ever.green.displayentities.selection.TextDisplayHelper;
 import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import me.ryanhamshire.GriefPrevention.Claim;
 import org.bukkit.Bukkit;
@@ -31,6 +33,7 @@ import java.util.Locale;
 public class Create extends SubCmd {
     public Create(@NotNull AbstractCommand cmd) {
         super("create", cmd, true, false);
+        addAliases("c");
     }
 
     @Override
@@ -96,19 +99,22 @@ public class Create extends SubCmd {
         }
 
         // Workaround for vanilla rendering quirk: use ItemDisplay for hanging signs
+        Display created;
         if (isHangingSign(type)) {
             ItemDisplay display = (ItemDisplay) player.getWorld().spawnEntity(loc, EntityType.ITEM_DISPLAY);
             display.setItemStack(new ItemStack(type)); // hanging sign has an item form
             applyItemDisplayDefaults(display);
             setOwner(display, player);
-            SelectionManager.select(player, display);
+            created = display;
         } else {
             BlockDisplay display = (BlockDisplay) player.getWorld().spawnEntity(loc, EntityType.BLOCK_DISPLAY);
             display.setBlock(Bukkit.createBlockData(type));
             applyBlockDisplayDefaults(display);
             setOwner(display, player);
-            SelectionManager.select(player, display);
+            created = display;
         }
+        EditHistoryManager.recordCreate(player, "Create Block Display", List.of(created));
+        SelectionManager.select(player, created);
 
         if (!SelectionManager.isOneditor(player))
             SelectionManager.seteditor(player, Editor.POSITION);
@@ -151,6 +157,7 @@ public class Create extends SubCmd {
         applyItemDisplayDefaults(item);
 
         setOwner(item, player);
+        EditHistoryManager.recordCreate(player, "Create Item Display", List.of(item));
         SelectionManager.select(player, item);
         if (!SelectionManager.isOneditor(player))
             SelectionManager.seteditor(player, Editor.POSITION);
@@ -182,8 +189,9 @@ public class Create extends SubCmd {
         textDisplay.setGlowing(false);
         textDisplay.setBrightness(null);
 
-        textDisplay.text(UtilsString.toDisplayComponent(rawText));
+        TextDisplayHelper.setText(player, textDisplay, rawText, false);
         setOwner(textDisplay, player);
+        EditHistoryManager.recordCreate(player, "Create Text Display", List.of(textDisplay));
         SelectionManager.select(player, textDisplay);
         if (!SelectionManager.isOneditor(player))
             SelectionManager.seteditor(player, Editor.POSITION);

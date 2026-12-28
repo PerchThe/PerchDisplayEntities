@@ -16,6 +16,7 @@ import java.util.Locale;
 public class EditorCommand extends SubCmd {
     public EditorCommand(@NotNull AbstractCommand cmd) {
         super("Editor", cmd, true, false);
+        addAliases("e", "ed", "edit");
     }
 
     @Override

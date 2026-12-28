@@ -2,6 +2,7 @@ package ever.green.displayentities.gui;
 
 import ever.green.displayentities.DisplayEntities;
 import ever.green.displayentities.SoundUtil;
+import ever.green.displayentities.selection.EditHistoryManager;
 import ever.green.displayentities.selection.Editor;
 import ever.green.displayentities.selection.SelectionManager;
 import org.bukkit.Bukkit;
@@ -52,11 +53,14 @@ public class SelectItemGui implements Gui {
             return;
         }
         if (display instanceof ItemDisplay itemDisplay) {
-            itemDisplay.setItemStack(item.clone());
+            EditHistoryManager.recordModify(player, "Set Item", java.util.List.of(itemDisplay),
+                    () -> itemDisplay.setItemStack(item.clone()));
         } else if (display instanceof BlockDisplay blockDisplay && item.getType().isBlock()) {
             // Only set if the material is a valid block and can be used as block data
             try {
-                blockDisplay.setBlock(item.getType().createBlockData());
+                org.bukkit.block.data.BlockData bd = item.getType().createBlockData();
+                EditHistoryManager.recordModify(player, "Set Block", java.util.List.of(blockDisplay),
+                        () -> blockDisplay.setBlock(bd));
             } catch (Exception e) {
                 SoundUtil.playSoundNo(player);
                 return;

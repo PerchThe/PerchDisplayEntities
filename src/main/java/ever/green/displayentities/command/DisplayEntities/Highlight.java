@@ -35,6 +35,7 @@ public class Highlight extends SubCmd {
 
     public Highlight(@NotNull AbstractCommand cmd) {
         super("highlight", cmd, true, false);
+        addAliases("hl");
     }
 
     public static void cleanupAll() {
