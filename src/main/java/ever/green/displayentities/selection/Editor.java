@@ -247,7 +247,7 @@ public enum Editor {
                     inv.setItem(5, setDesc(craftItem(Material.STRING), player,
                             "editor.entity_specific.text_line_width", "%value%", String.valueOf(textDisplay.getLineWidth())));
 
-                    ItemStack editTextBtn = craftItem(Material.WRITABLE_BOOK);
+                    ItemStack editTextBtn = craftItem(Material.BOOK);
                     ItemMeta editTextMeta = editTextBtn.getItemMeta();
                     if (editTextMeta != null) {
                         editTextMeta.setDisplayName(ever.green.displayentities.UtilsString.fix("&#48ab76Edit Text", null, true));
