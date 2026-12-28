@@ -126,8 +126,12 @@ public class editorListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void event(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player && SelectionManager.isOneditor((Player) event.getWhoClicked()))
+        if (event.getWhoClicked() instanceof Player player && SelectionManager.isOneditor(player)) {
+            if (event.getView().getTopInventory().getHolder() instanceof ever.green.displayentities.gui.Gui) {
+                return;
+            }
             event.setCancelled(true);
+        }
     }
 
     private Player resolveEditorPlayer(Object source) {

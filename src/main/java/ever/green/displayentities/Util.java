@@ -41,6 +41,8 @@ public class Util {
     }
 
 
+    private static final Map<String, org.bukkit.scheduler.BukkitTask> ACTIVE_FLASHES = new HashMap<>();
+
     public static void flashEntities(@NotNull Player player, @NotNull Entity entity) {
         flashEntities(player, List.of(entity));
     }
@@ -48,23 +50,38 @@ public class Util {
     public static void flashEntities(@NotNull Player player, @NotNull Collection<Entity> entities) {
         if (entities.isEmpty())
             return;
-        new BukkitRunnable() {
-            int i = 0;
-
-            @Override
-            public void run() {
-                if (i > 10 || !player.isValid())
-                    this.cancel();
-                entities.forEach((en -> {
-                    if (en.isValid())
-                        if (i % 2 != 0)
-                            player.showEntity(DisplayEntities.get(), en);
-                        else
-                            player.hideEntity(DisplayEntities.get(), en);
-                }));
-                i++;
+        for (Entity en : entities) {
+            if (en == null || !en.isValid()) continue;
+            String key = player.getUniqueId() + ":" + en.getUniqueId();
+            org.bukkit.scheduler.BukkitTask prev = ACTIVE_FLASHES.remove(key);
+            if (prev != null) {
+                prev.cancel();
+                if (player.isValid()) {
+                    player.showEntity(DisplayEntities.get(), en);
+                }
             }
-        }.runTaskTimer(DisplayEntities.get(), 2L, 2L);
+            org.bukkit.scheduler.BukkitTask task = new BukkitRunnable() {
+                int i = 0;
+
+                @Override
+                public void run() {
+                    if (i > 10 || !player.isValid() || !en.isValid()) {
+                        if (player.isValid() && en.isValid()) {
+                            player.showEntity(DisplayEntities.get(), en);
+                        }
+                        ACTIVE_FLASHES.remove(key);
+                        this.cancel();
+                        return;
+                    }
+                    if (i % 2 != 0)
+                        player.showEntity(DisplayEntities.get(), en);
+                    else
+                        player.hideEntity(DisplayEntities.get(), en);
+                    i++;
+                }
+            }.runTaskTimer(DisplayEntities.get(), 2L, 2L);
+            ACTIVE_FLASHES.put(key, task);
+        }
     }
 
     @NotNull

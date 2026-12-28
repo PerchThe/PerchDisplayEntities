@@ -286,7 +286,15 @@ public enum Editor {
                 }
             }
             case COPY_PASTE -> {
-                inv.setItem(0, setDesc(craftItem(Material.STRUCTURE_VOID), player, "editor.copy_paste.select"));
+                ItemStack selectItem = setDesc(craftItem(Material.STRUCTURE_VOID), player, "editor.copy_paste.select");
+                if (SelectionManager.hasSelection(player)) {
+                    ItemMeta selectMeta = selectItem.getItemMeta();
+                    if (selectMeta != null) {
+                        selectMeta.setEnchantmentGlintOverride(true);
+                        selectItem.setItemMeta(selectMeta);
+                    }
+                }
+                inv.setItem(0, selectItem);
                 if (Util.isVersionAfter(1, 20, 2)) {
                     CopyPasteOption option = SelectionManager.getCopyPasteOption(player);
                     inv.setItem(1, setDesc(craftItem(Material.BUCKET), player, "editor.copy_paste.copy"));

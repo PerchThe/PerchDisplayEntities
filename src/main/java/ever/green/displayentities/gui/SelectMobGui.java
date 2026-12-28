@@ -39,8 +39,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 
 public class SelectMobGui implements PagedGui {
 
@@ -74,12 +77,19 @@ public class SelectMobGui implements PagedGui {
             this.entities.addAll(entities);
             selected = new ArrayList<>(entities);
         } else {
+            Set<UUID> currentIds = new HashSet<>();
+            for (Display d : SelectionManager.getSelections(player)) {
+                currentIds.add(d.getUniqueId());
+            }
+            selected = new ArrayList<>();
             for (Entity en : entities) {
                 if (en instanceof Display) {
                     this.entities.add(en);
+                    if (currentIds.contains(en.getUniqueId())) {
+                        selected.add(en);
+                    }
                 }
             }
-            selected = new ArrayList<>();
         }
         this.copy = copy;
 
@@ -334,6 +344,7 @@ public class SelectMobGui implements PagedGui {
                     lore.add("§f[SELECTED]");
                     meta.addEnchant(Enchantment.UNBREAKING, 1, true);
                     meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                    meta.setEnchantmentGlintOverride(true);
                 }
                 meta.setLore(lore);
                 item.setItemMeta(meta);
@@ -359,6 +370,7 @@ public class SelectMobGui implements PagedGui {
                     lore.add("§f[SELECTED]");
                     meta.addEnchant(Enchantment.UNBREAKING, 1, true);
                     meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                    meta.setEnchantmentGlintOverride(true);
                 }
                 meta.setLore(lore);
                 item.setItemMeta(meta);
@@ -379,6 +391,7 @@ public class SelectMobGui implements PagedGui {
                     lore.add("§f[SELECTED]");
                     meta.addEnchant(Enchantment.UNBREAKING, 1, true);
                     meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                    meta.setEnchantmentGlintOverride(true);
                 }
                 meta.setLore(lore);
                 item.setItemMeta(meta);
@@ -396,6 +409,7 @@ public class SelectMobGui implements PagedGui {
                     lore.add("§f[SELECTED]");
                     meta.addEnchant(Enchantment.UNBREAKING, 1, true);
                     meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                    meta.setEnchantmentGlintOverride(true);
                 }
                 meta.setLore(lore);
                 item.setItemMeta(meta);
