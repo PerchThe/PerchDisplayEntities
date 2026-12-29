@@ -42,6 +42,10 @@ public class SelectionManager {
 
     private static final int MAX_SELECTION = 100;
 
+    public static boolean hasActiveEditors() {
+        return !editor.isEmpty();
+    }
+
     public static boolean isInOtherEditor(@Nullable Player player) {
         if (player == null) return false;
         String activeTag = player.getPersistentDataContainer().get(EDITOR_ACTIVE_KEY, PersistentDataType.STRING);
