@@ -169,9 +169,7 @@ public abstract class APlugin extends JavaPlugin {
     public void onEnable() {
         try {
             long now = System.currentTimeMillis();
-            try {
-                Class.forName("org.spigotmc.SpigotConfig");
-            } catch (Throwable t) {
+            if (!isSpigotOrPaper()) {
                 enableWithError("CraftBukkit is not supported!!! use Spigot or Paper");
                 log(ChatColor.GOLD, "#", "Enabled (took &e" + (System.currentTimeMillis() - now) + "&f ms)");
                 return;
@@ -224,6 +222,21 @@ public abstract class APlugin extends JavaPlugin {
             e.printStackTrace();
             Bukkit.getServer().getPluginManager().disablePlugin(this);
         }
+    }
+
+    private static boolean isSpigotOrPaper() {
+        for (String cls : new String[] {
+                "io.papermc.paper.configuration.GlobalConfiguration",
+                "com.destroystokyo.paper.PaperConfig",
+                "org.spigotmc.SpigotConfig"
+        }) {
+            try {
+                Class.forName(cls);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     protected void enableWithError(String error) {
